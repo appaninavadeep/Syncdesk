@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 function subscribe(channel, callback) {
   const listener = (_event, data) => callback(data);
@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld("syncdesk", {
   connectAdbWireless: (hostPort) =>
     ipcRenderer.invoke("syncdesk:adb-connect", hostPort),
   pickAndShareFile: () => ipcRenderer.invoke("syncdesk:pick-and-share-file"),
+  getPathForFile: (file) => webUtils.getPathForFile(file),
   shareFilePaths: (paths) => ipcRenderer.invoke("syncdesk:share-file-paths", paths),
   removeOutgoingFile: (fileId) => ipcRenderer.invoke("syncdesk:remove-outgoing-file", fileId),
   openFilePath: (filePath) => ipcRenderer.invoke("syncdesk:open-file", filePath),

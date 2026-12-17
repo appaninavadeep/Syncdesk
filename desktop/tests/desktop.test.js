@@ -156,6 +156,21 @@ test("Two-way pairing, Private Mode gating, remote input dispatch, and file uplo
 
     assert.equal(engine.fileTransfer.removeOutgoingFile(queued.id), true);
     assert.equal(engine.fileTransfer.listOutgoingFiles().length, 0);
+    assert.equal(engine.fileTransfer.queueOutgoingFile(tmpDir), null);
+
+    // Percent-encoded Unicode upload filename decodes safely
+    const unicodeRes = await fetch(`http://127.0.0.1:${ports.filePort}/files/upload`, {
+      method: "POST",
+      headers: {
+        "x-syncdesk-device-id": "android-pixel-1",
+        "x-syncdesk-token": token,
+        "x-file-name": encodeURIComponent("résumé_test.txt")
+      },
+      body: "Unicode file body"
+    });
+    assert.equal(unicodeRes.status, 201);
+    const unicodeJson = await unicodeRes.json();
+    assert.equal(unicodeJson.fileName, "résumé_test.txt");
   } finally {
     ws.close();
     await engine.stop();

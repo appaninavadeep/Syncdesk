@@ -15,12 +15,18 @@ export default defineConfig({
         target: "ws://127.0.0.1:4545",
         ws: true,
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/syncdesk-ws/, "") || "/"
+        rewrite: (path) => path.replace(/^\/syncdesk-ws/, "") || "/",
+        configure: (proxy) => {
+          proxy.on("error", () => {});
+        }
       },
       "/syncdesk-files": {
         target: "http://127.0.0.1:4546",
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/syncdesk-files/, "") || "/"
+        rewrite: (path) => path.replace(/^\/syncdesk-files/, "") || "/",
+        configure: (proxy) => {
+          proxy.on("error", () => {});
+        }
       }
     }
   }

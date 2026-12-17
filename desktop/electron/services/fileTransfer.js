@@ -34,6 +34,7 @@ class FileTransferServer extends EventEmitter {
 
   queueOutgoingFile(filePath) {
     const stat = fs.statSync(filePath);
+    if (!stat.isFile()) return null;
     const id = crypto.randomUUID();
     const fileName = sanitizeFileName(path.basename(filePath));
     const entry = {
@@ -187,8 +188,14 @@ class FileTransferServer extends EventEmitter {
   }
 
   handleUpload(req, res, url) {
-    const rawName = req.headers["x-file-name"] || url.searchParams.get("name") || "upload.bin";
-    const fileName = sanitizeFileName(rawName);
+    const headerName = req.headers["x-file-name"] || url.searchParams.get("name") || "upload.bin";
+    let decodedName = String(headerName);
+    try {
+      decodedName = decodeURIComponent(decodedName);
+    } catch {
+      // Keep raw string if not percent-encoded
+    }
+    const fileName = sanitizeFileName(decodedName);
     const totalBytes = Number(req.headers["content-length"] || 0);
     const transferId = crypto.randomUUID();
     const targetPath = path.join(this.downloadDir, `${Date.now()}-${fileName}`);
@@ -283,10 +290,11 @@ class FileTransferServer extends EventEmitter {
     this.activeTransfers.set(transferId, record);
     this.emit("transfer-updated", { ...record, abortFn: undefined });
 
+    const asciiFallback = entry.fileName.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "_");
     res.writeHead(200, {
       "Content-Type": "application/octet-stream",
       "Content-Length": String(entry.size),
-      "Content-Disposition": `attachment; filename="${entry.fileName}"`
+      "Content-Disposition": `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(entry.fileName)}`
     });
 
     readStream.on("data", (chunk) => {

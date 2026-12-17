@@ -491,7 +491,13 @@ export default function App() {
           onDrop={async (e) => {
             e.preventDefault();
             const paths = [...(e.dataTransfer?.files || [])]
-              .map((f) => f.path)
+              .map((f) => {
+                try {
+                  return window.syncdesk.getPathForFile?.(f) || f.path;
+                } catch {
+                  return f.path;
+                }
+              })
               .filter(Boolean);
             if (paths.length > 0) {
               const added = await window.syncdesk.shareFilePaths(paths);
@@ -500,6 +506,8 @@ export default function App() {
                   `Sent ${added.length} file(s) to Phone Inbox — tap Save on your phone Files tab.`
                 );
                 refresh();
+              } else {
+                setFileMessage("Only files (not folders) can be dropped to send.");
               }
             }
           }}

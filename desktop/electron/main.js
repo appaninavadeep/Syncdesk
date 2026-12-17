@@ -151,7 +151,14 @@ app.whenReady().then(async () => {
     if (!Array.isArray(paths)) return [];
     return paths
       .filter((p) => typeof p === "string" && p.length > 0)
-      .map((p) => engine.fileTransfer.queueOutgoingFile(p));
+      .map((p) => {
+        try {
+          return engine.fileTransfer.queueOutgoingFile(p);
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean);
   });
 
   ipcMain.handle("syncdesk:remove-outgoing-file", (_e, fileId) => {

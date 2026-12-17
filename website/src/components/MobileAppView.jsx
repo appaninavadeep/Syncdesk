@@ -533,7 +533,7 @@ export default function MobileAppView({ onExitMobile }) {
       xhr.open("POST", `${getFileBaseUrl()}/files/upload`);
       xhr.setRequestHeader("x-syncdesk-device-id", deviceIdRef.current);
       xhr.setRequestHeader("x-syncdesk-token", token);
-      xhr.setRequestHeader("x-file-name", file.name);
+      xhr.setRequestHeader("x-file-name", encodeURIComponent(file.name));
 
       xhr.upload.onprogress = (ev) => {
         if (ev.lengthComputable) {
@@ -545,6 +545,14 @@ export default function MobileAppView({ onExitMobile }) {
 
       xhr.onload = () => {
         const ok = xhr.status >= 200 && xhr.status < 300;
+        if (!ok) {
+          try {
+            const errJson = JSON.parse(xhr.responseText || "{}");
+            if (errJson.error) setStatusText(errJson.error);
+          } catch {
+            // Keep default failed badge
+          }
+        }
         setTransfers((prev) =>
           prev.map((t) =>
             t.id === id
@@ -596,6 +604,14 @@ export default function MobileAppView({ onExitMobile }) {
       setFilesLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!connected) return undefined;
+    const pingId = window.setInterval(() => {
+      sendJson({ type: "ping", ts: Date.now() });
+    }, 20000);
+    return () => window.clearInterval(pingId);
+  }, [connected]);
 
   useEffect(() => {
     if (!connected || tab !== "files") return undefined;
