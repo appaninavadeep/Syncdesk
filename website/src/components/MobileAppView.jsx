@@ -295,11 +295,13 @@ export default function MobileAppView({ onExitMobile }) {
       if (parsed.host) {
         stopCamera();
         setScannerNote(`Scanned laptop: ${parsed.deviceName || parsed.host}`);
-        connectToLaptop(
-          parsed.host,
-          String(parsed.wsPort || 4545),
-          String(parsed.filePort || 4546)
-        );
+        const wsP = String(parsed.wsPort || 4545);
+        const fileP = String(parsed.filePort || 4546);
+        if (isHttps) {
+          window.location.href = `http://${parsed.host}:5173/mobile?host=${encodeURIComponent(parsed.host)}&ws=${wsP}&file=${fileP}&auto=1`;
+          return true;
+        }
+        connectToLaptop(parsed.host, wsP, fileP);
         return true;
       }
     } catch {
@@ -314,6 +316,10 @@ export default function MobileAppView({ onExitMobile }) {
         const qWs = url.searchParams.get("ws") || "4545";
         const qFile = url.searchParams.get("file") || "4546";
         setScannerNote(`Scanned laptop: ${qHost}`);
+        if (isHttps && url.protocol === "http:") {
+          window.location.href = text;
+          return true;
+        }
         connectToLaptop(qHost, qWs, qFile);
         return true;
       }
@@ -325,7 +331,7 @@ export default function MobileAppView({ onExitMobile }) {
     return false;
   };
 
-  const decodeSourceWithJsQr = (source, srcW, srcH) => {
+  const decodeSourceWithJsQr = (source, srcW, srcH, maxDim = 1024, isPhoto = false) => {
     if (!srcW || !srcH) return null;
     if (!scanCanvasRef.current) {
       scanCanvasRef.current = document.createElement("canvas");
@@ -334,24 +340,36 @@ export default function MobileAppView({ onExitMobile }) {
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return null;
 
-    // Try full image (downscaled to max 1024px) and a 65% center crop for angled/distant phone shots
+    // Try full image and a 65% center crop (plus high-contrast pass for laptop screen glare photos)
     const attempts = [
-      { sx: 0, sy: 0, sw: srcW, sh: srcH },
+      { sx: 0, sy: 0, sw: srcW, sh: srcH, filter: "none" },
       {
         sx: Math.round(srcW * 0.175),
         sy: Math.round(srcH * 0.175),
         sw: Math.round(srcW * 0.65),
-        sh: Math.round(srcH * 0.65)
+        sh: Math.round(srcH * 0.65),
+        filter: "none"
       }
     ];
+    if (isPhoto) {
+      attempts.push({
+        sx: Math.round(srcW * 0.15),
+        sy: Math.round(srcH * 0.15),
+        sw: Math.round(srcW * 0.7),
+        sh: Math.round(srcH * 0.7),
+        filter: "grayscale(1) contrast(1.85)"
+      });
+    }
 
     for (const crop of attempts) {
-      const scale = Math.min(1, 1024 / Math.max(crop.sw, crop.sh));
+      const scale = Math.min(1, maxDim / Math.max(crop.sw, crop.sh));
       const dstW = Math.max(1, Math.round(crop.sw * scale));
       const dstH = Math.max(1, Math.round(crop.sh * scale));
       canvas.width = dstW;
       canvas.height = dstH;
+      if ("filter" in ctx) ctx.filter = crop.filter;
       ctx.drawImage(source, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, dstW, dstH);
+      if ("filter" in ctx) ctx.filter = "none";
       const imageData = ctx.getImageData(0, 0, dstW, dstH);
       const decoded = jsQR(imageData.data, dstW, dstH, { inversionAttempts: "attemptBoth" });
       if (decoded?.data) return decoded.data;
@@ -392,7 +410,7 @@ export default function MobileAppView({ onExitMobile }) {
           try {
             const vid = videoRef.current;
             if (vid.readyState >= 2 && vid.videoWidth > 0) {
-              const jsQrText = decodeSourceWithJsQr(vid, vid.videoWidth, vid.videoHeight);
+              const jsQrText = decodeSourceWithJsQr(vid, vid.videoWidth, vid.videoHeight, 640, false);
               if (jsQrText && handleQrPayload(jsQrText)) return;
               if (detector) {
                 const codes = await detector.detect(vid);
@@ -404,7 +422,7 @@ export default function MobileAppView({ onExitMobile }) {
           } catch {
             // Keep scanning
           }
-          if (streamRef.current) window.requestAnimationFrame(scanLoop);
+          if (streamRef.current) window.setTimeout(() => window.requestAnimationFrame(scanLoop), 180);
         };
         window.requestAnimationFrame(scanLoop);
       }, 80);
@@ -424,7 +442,7 @@ export default function MobileAppView({ onExitMobile }) {
       let decoded = null;
       if (typeof createImageBitmap === "function") {
         const bitmap = await createImageBitmap(file);
-        decoded = decodeSourceWithJsQr(bitmap, bitmap.width, bitmap.height);
+        decoded = decodeSourceWithJsQr(bitmap, bitmap.width, bitmap.height, 1024, true);
         if (!decoded && "BarcodeDetector" in window) {
           const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
           const codes = await detector.detect(bitmap);
@@ -440,7 +458,7 @@ export default function MobileAppView({ onExitMobile }) {
             el.onerror = reject;
             el.src = imgUrl;
           });
-          decoded = decodeSourceWithJsQr(img, img.naturalWidth, img.naturalHeight);
+          decoded = decodeSourceWithJsQr(img, img.naturalWidth, img.naturalHeight, 1024, true);
         } finally {
           URL.revokeObjectURL(imgUrl);
         }

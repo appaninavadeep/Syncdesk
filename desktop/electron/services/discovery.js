@@ -99,8 +99,8 @@ class DiscoveryService {
     // Encode standard http:// URL so Google Scanner / Phone Camera opens SyncDesk Mobile directly (never Play Store)
     const dataUrl = await QRCode.toDataURL(webPreviewUrl, {
       color: { dark: "#080808", light: "#FFFFFF" },
-      margin: 2,
-      width: 240
+      margin: 4,
+      width: 280
     });
     return { payload, dataUrl, webPreviewUrl, directDesktopUrl, webQrDataUrl: null };
   }
