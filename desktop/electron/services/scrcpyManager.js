@@ -18,13 +18,13 @@ function resolveBinary(name) {
   return name;
 }
 
-function execFileAsync(command, args) {
+function execFileAsync(command, args, timeout = 12000) {
   return new Promise((resolve) => {
-    execFile(command, args, { windowsHide: true }, (error, stdout, stderr) => {
+    execFile(command, args, { windowsHide: true, timeout }, (error, stdout, stderr) => {
       resolve({
         ok: !error,
         stdout: (stdout || "").trim(),
-        stderr: (stderr || "").trim()
+        stderr: (stderr || (error?.killed ? "Command timed out." : "")).trim()
       });
     });
   });

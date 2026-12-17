@@ -10,6 +10,17 @@ export default defineConfig({
       "/api": {
         target: "http://127.0.0.1:3001",
         changeOrigin: true
+      },
+      "/syncdesk-ws": {
+        target: "ws://127.0.0.1:4545",
+        ws: true,
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/syncdesk-ws/, "") || "/"
+      },
+      "/syncdesk-files": {
+        target: "http://127.0.0.1:4546",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/syncdesk-files/, "") || "/"
       }
     }
   }

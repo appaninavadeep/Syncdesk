@@ -16,21 +16,30 @@ function getOrCreateDeviceId() {
 }
 
 export default function MobileAppView({ onExitMobile }) {
+  const initialParams =
+    typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+  const paramHost = initialParams?.get("host")?.trim();
+  const paramWs = initialParams?.get("ws")?.trim();
+  const paramFile = initialParams?.get("file")?.trim();
+  const paramAuto = initialParams?.get("auto") === "1";
+
   const defaultHost =
-    typeof window !== "undefined" &&
+    paramHost ||
+    (typeof window !== "undefined" &&
     window.location.hostname &&
     !window.location.hostname.endsWith(".vercel.app")
       ? window.location.hostname
-      : "192.168.1.146";
+      : "192.168.1.146");
 
   const isHttps =
     typeof window !== "undefined" && window.location.protocol === "https:";
 
   const [tab, setTab] = useState("connect"); // connect | remote | files | privacy
   const [host, setHost] = useState(defaultHost);
-  const [wsPort, setWsPort] = useState("4545");
-  const [filePort, setFilePort] = useState("4546");
+  const [wsPort, setWsPort] = useState(paramWs || "4545");
+  const [filePort, setFilePort] = useState(paramFile || "4546");
   const [connected, setConnected] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [statusText, setStatusText] = useState("Not connected to Windows Desktop");
   const [latencyMs, setLatencyMs] = useState(null);
   const [pairingPrompt, setPairingPrompt] = useState(null);
@@ -51,7 +60,19 @@ export default function MobileAppView({ onExitMobile }) {
   const streamRef = useRef(null);
   const lastTouchRef = useRef(null);
   const activeUploadRef = useRef(null);
+  const connectTimerRef = useRef(null);
   const deviceIdRef = useRef(getOrCreateDeviceId());
+
+  const getFileBaseUrl = (targetHost = host, targetPort = filePort) => {
+    if (
+      typeof window !== "undefined" &&
+      window.location.port === "5173" &&
+      targetHost === window.location.hostname
+    ) {
+      return `${window.location.origin}/syncdesk-files`;
+    }
+    return `http://${targetHost}:${targetPort}`;
+  };
 
   const getSavedToken = (targetHost) => {
     try {
@@ -92,39 +113,49 @@ export default function MobileAppView({ onExitMobile }) {
   };
 
   useEffect(() => {
+    if (paramAuto && paramHost && !isHttps) {
+      connectToLaptop(paramHost, paramWs || "4545", paramFile || "4546");
+    }
     return () => {
       stopCamera();
+      if (connectTimerRef.current) window.clearTimeout(connectTimerRef.current);
       wsRef.current?.close();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const connectToLaptop = (targetHost = host, targetWsPort = wsPort, targetFilePort = filePort) => {
-    const cleanHost = String(targetHost || "").trim();
-    if (!cleanHost) {
-      setStatusText("Enter your Windows laptop IP address first.");
-      return;
-    }
-
-    if (isHttps) {
+  const openSocketCandidate = (urls, idx, cleanHost, targetWsPort) => {
+    if (idx >= urls.length) {
+      setConnecting(false);
+      setConnected(false);
       setStatusText(
-        `Browser blocks ws:// from HTTPS. Open http://${cleanHost}:5173/mobile (or http://localhost:5173/mobile over USB) to connect locally.`
+        `Could not reach ${cleanHost}:${targetWsPort}. Ensure SyncDesk Desktop is open on your laptop and both devices are on the same Wi-Fi.`
       );
       return;
     }
 
-    wsRef.current?.close();
-    setHost(cleanHost);
-    setWsPort(String(targetWsPort));
-    setFilePort(String(targetFilePort));
-    setStatusText(`Connecting to ${cleanHost}:${targetWsPort}...`);
-
-    const ws = new WebSocket(`ws://${cleanHost}:${targetWsPort}`);
+    const wsUrl = urls[idx];
+    setStatusText(`Connecting via ${wsUrl}...`);
+    const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
+
+    let opened = false;
+    if (connectTimerRef.current) window.clearTimeout(connectTimerRef.current);
+    connectTimerRef.current = window.setTimeout(() => {
+      if (!opened && wsRef.current === ws) {
+        ws.close();
+        openSocketCandidate(urls, idx + 1, cleanHost, targetWsPort);
+      }
+    }, 3500);
 
     ws.onopen = () => {
       if (wsRef.current !== ws) return;
+      opened = true;
+      if (connectTimerRef.current) window.clearTimeout(connectTimerRef.current);
+      setConnecting(false);
       const token = getSavedToken(cleanHost);
       if (token) {
+        setStatusText("Verifying saved laptop pairing...");
         ws.send(
           JSON.stringify({
             type: "auth:hello",
@@ -135,6 +166,7 @@ export default function MobileAppView({ onExitMobile }) {
         );
       } else {
         const code = String(Math.floor(100000 + Math.random() * 900000));
+        setStatusText("Request sent — click ACCEPT on both devices!");
         ws.send(
           JSON.stringify({
             type: "pair:request",
@@ -156,7 +188,7 @@ export default function MobileAppView({ onExitMobile }) {
       }
 
       if (msg.type === "pair:pending") {
-        setStatusText("Approval required on both devices");
+        setStatusText("Approval required — click ACCEPT on your laptop & phone");
         setPairingPrompt({
           requestId: msg.requestId,
           verificationCode: msg.verificationCode
@@ -178,10 +210,11 @@ export default function MobileAppView({ onExitMobile }) {
         setStatusText(`Connected to ${cleanHost}`);
         if (msg.privateMode) setPrivateMode(msg.privateMode);
         sendJson({ type: "ping", ts: Date.now() });
+        setTab("remote");
       } else if (msg.type === "auth:failed") {
         clearToken(cleanHost);
         setConnected(false);
-        setStatusText("Saved authorization revoked. Re-pair required.");
+        setStatusText("Saved pairing expired or revoked — tap Connect again to re-pair.");
       } else if (msg.type === "private:state" && msg.privateMode) {
         setPrivateMode(msg.privateMode);
       } else if (msg.type === "pong" && msg.ts) {
@@ -194,21 +227,61 @@ export default function MobileAppView({ onExitMobile }) {
 
     ws.onclose = () => {
       if (wsRef.current !== ws) return;
-      setConnected(false);
+      if (connectTimerRef.current) window.clearTimeout(connectTimerRef.current);
+      if (!opened) {
+        openSocketCandidate(urls, idx + 1, cleanHost, targetWsPort);
+      } else {
+        setConnected(false);
+        setConnecting(false);
+      }
     };
 
     ws.onerror = () => {
-      if (wsRef.current !== ws) return;
-      setConnected(false);
-      setStatusText(
-        `Could not reach ${cleanHost}:${targetWsPort}. Ensure SyncDesk Desktop is open and Windows Wi-Fi is Private.`
-      );
+      // Handled cleanly by onclose / timeout fallback
     };
   };
 
+  const connectToLaptop = (targetHost = host, targetWsPort = wsPort, targetFilePort = filePort) => {
+    const cleanHost = String(targetHost || "").trim();
+    if (!cleanHost) {
+      setStatusText("Enter your Windows laptop IP address first.");
+      return;
+    }
+
+    if (isHttps) {
+      setStatusText(
+        `Browser security blocks local ws:// from HTTPS. Open http://${cleanHost}:5173/mobile (or http://localhost:5173/mobile over USB) below.`
+      );
+      return;
+    }
+
+    if (wsRef.current) {
+      const prev = wsRef.current;
+      wsRef.current = null;
+      prev.close();
+    }
+    setHost(cleanHost);
+    setWsPort(String(targetWsPort));
+    setFilePort(String(targetFilePort));
+    setConnecting(true);
+
+    const candidates = [];
+    if (
+      typeof window !== "undefined" &&
+      window.location.port === "5173" &&
+      cleanHost === window.location.hostname
+    ) {
+      candidates.push(`ws://${window.location.host}/syncdesk-ws`);
+    }
+    candidates.push(`ws://${cleanHost}:${targetWsPort}`);
+
+    openSocketCandidate(candidates, 0, cleanHost, targetWsPort);
+  };
+
   const handleQrPayload = (raw) => {
+    const text = String(raw || "").trim();
     try {
-      const parsed = JSON.parse(raw);
+      const parsed = JSON.parse(text);
       if (parsed.host) {
         stopCamera();
         setScannerNote(`Scanned laptop: ${parsed.deviceName || parsed.host}`);
@@ -220,9 +293,25 @@ export default function MobileAppView({ onExitMobile }) {
         return true;
       }
     } catch {
-      // Not SyncDesk JSON
+      // Check URL format (Google Scanner / Smart Connect QR)
     }
-    setScannerNote("QR did not contain a SyncDesk pairing payload.");
+
+    try {
+      const url = new URL(text);
+      const qHost = url.searchParams.get("host") || url.hostname;
+      if (qHost) {
+        stopCamera();
+        const qWs = url.searchParams.get("ws") || "4545";
+        const qFile = url.searchParams.get("file") || "4546";
+        setScannerNote(`Scanned laptop: ${qHost}`);
+        connectToLaptop(qHost, qWs, qFile);
+        return true;
+      }
+    } catch {
+      // Not a valid URL
+    }
+
+    setScannerNote("QR did not contain a SyncDesk pairing link or JSON.");
     return false;
   };
 
@@ -325,7 +414,7 @@ export default function MobileAppView({ onExitMobile }) {
 
     const xhr = new XMLHttpRequest();
     activeUploadRef.current = { id, xhr };
-    xhr.open("POST", `http://${host}:${filePort}/files/upload`);
+    xhr.open("POST", `${getFileBaseUrl()}/files/upload`);
     xhr.setRequestHeader("x-syncdesk-device-id", deviceIdRef.current);
     xhr.setRequestHeader("x-syncdesk-token", token);
     xhr.setRequestHeader("x-file-name", file.name);
@@ -366,7 +455,7 @@ export default function MobileAppView({ onExitMobile }) {
       return;
     }
     try {
-      const res = await fetch(`http://${host}:${filePort}/files/list`, {
+      const res = await fetch(`${getFileBaseUrl()}/files/list`, {
         headers: {
           "x-syncdesk-device-id": deviceIdRef.current,
           "x-syncdesk-token": token
@@ -387,7 +476,7 @@ export default function MobileAppView({ onExitMobile }) {
       return;
     }
     try {
-      const res = await fetch(`http://${host}:${filePort}/files/download/${file.id}`, {
+      const res = await fetch(`${getFileBaseUrl()}/files/download/${file.id}`, {
         headers: {
           "x-syncdesk-device-id": deviceIdRef.current,
           "x-syncdesk-token": token
@@ -525,9 +614,28 @@ export default function MobileAppView({ onExitMobile }) {
             </div>
           </div>
 
-          <button type="button" className="btn btn-primary" onClick={() => connectToLaptop()}>
-            Connect to Laptop
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={connecting}
+            onClick={() => connectToLaptop()}
+          >
+            {connecting ? "Connecting to Laptop..." : "Connect to Laptop"}
           </button>
+
+          <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
+            Status: <strong>{statusText}</strong>
+          </p>
+          {isHttps && (
+            <a
+              href={`http://${host || "192.168.1.146"}:5173/mobile?host=${encodeURIComponent(
+                host || "192.168.1.146"
+              )}&ws=${encodeURIComponent(wsPort)}&file=${encodeURIComponent(filePort)}&auto=1`}
+              className="btn btn-secondary"
+            >
+              Switch to Local Wi-Fi Mode (http://{host || "192.168.1.146"}:5173/mobile)
+            </a>
+          )}
         </section>
       )}
 

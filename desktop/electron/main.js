@@ -45,7 +45,15 @@ app.whenReady().then(async () => {
   } catch {
     ports = await engine.start({ wsPort: 0, filePort: 0 });
   }
-  engine.on("pairing-request", (req) => sendToUi("syncdesk:pairing-request", req));
+  engine.on("pairing-request", (req) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+      mainWindow.flashFrame(true);
+    }
+    sendToUi("syncdesk:pairing-request", req);
+  });
   engine.on("pairing-rejected", (req) => sendToUi("syncdesk:pairing-rejected", req));
   engine.on("connection-changed", (conn) => sendToUi("syncdesk:connection-changed", conn));
   engine.on("private-mode-changed", (pm) => sendToUi("syncdesk:private-mode", pm));
@@ -72,6 +80,7 @@ app.whenReady().then(async () => {
             connectedAt: engine.wsServer.activeClient.connectedAt
           }
         : null,
+      pendingPairing: [...engine.pairingManager.pendingRequests.values()][0] || null,
       privateMode: engine.privateMode.getState(),
       pairedDevices: engine.pairingManager.listPairedDevices(),
       transfers: engine.fileTransfer.listTransfers(),

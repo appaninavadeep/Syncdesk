@@ -70,28 +70,23 @@ class DiscoveryService {
 
   async generateQrPayload(pin) {
     const ip = getLocalIPv4();
+    const webPreviewUrl = `http://${ip}:5173/mobile?host=${encodeURIComponent(ip)}&ws=${this.wsPort}&file=${this.filePort}&pin=${encodeURIComponent(pin)}&auto=1`;
     const payload = {
       protocol: "syncdesk-v1",
       deviceName: this.deviceName,
       host: ip,
       wsPort: this.wsPort,
       filePort: this.filePort,
-      pin
+      pin,
+      connectUrl: webPreviewUrl
     };
-    const json = JSON.stringify(payload);
-    // Use high-contrast dark-on-white modules for reliable phone camera & ML Kit scanning
-    const dataUrl = await QRCode.toDataURL(json, {
+    // Encode a standard http:// URL so Google Scanner / Phone Camera opens SyncDesk Mobile directly (never Play Store)
+    const dataUrl = await QRCode.toDataURL(webPreviewUrl, {
       color: { dark: "#080808", light: "#FFFFFF" },
       margin: 2,
-      width: 220
+      width: 240
     });
-    const webPreviewUrl = `http://${ip}:5173/`;
-    const webQrDataUrl = await QRCode.toDataURL(webPreviewUrl, {
-      color: { dark: "#080808", light: "#FFFFFF" },
-      margin: 2,
-      width: 220
-    });
-    return { payload, dataUrl, webPreviewUrl, webQrDataUrl };
+    return { payload, dataUrl, webPreviewUrl, webQrDataUrl: null };
   }
 }
 

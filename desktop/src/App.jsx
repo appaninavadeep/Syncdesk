@@ -16,12 +16,16 @@ export default function App() {
   const [wirelessPairAddr, setWirelessPairAddr] = useState("");
   const [wirelessPairCode, setWirelessPairCode] = useState("");
   const [wirelessConnAddr, setWirelessConnAddr] = useState("");
+  const [adbBusy, setAdbBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
 
   async function refresh() {
     if (!window.syncdesk) return;
     const next = await window.syncdesk.getState();
     setState(next);
+    if (next.pendingPairing) {
+      setPairingPrompt(next.pendingPairing);
+    }
   }
 
   useEffect(() => {
@@ -104,34 +108,23 @@ export default function App() {
             {state.ports.filePort}
           </p>
           <div className="qr-box">
-            <img src={state.qr.dataUrl} alt="SyncDesk Android App QR pairing code" />
+            <img src={state.qr.dataUrl} alt="SyncDesk Smart Connect QR code" />
             <div>
               <p>
-                <strong>1. Android App Pairing QR</strong>
+                <strong>Smart Mobile Connect QR</strong>
               </p>
               <p>
-                <strong>Host IP:</strong> {state.qr.payload.host}
+                <strong>Host IP:</strong> {state.qr.payload.host} &bull; <strong>PIN:</strong>{" "}
+                {state.qr.payload.pin}
               </p>
-              <p>
-                <strong>PIN:</strong> {state.qr.payload.pin}
+              <p style={{ wordBreak: "break-all", fontSize: "0.82rem" }}>
+                <code>{state.qr.webPreviewUrl}</code>
               </p>
-              <p className="muted">Scan inside the SyncDesk Android app (not a regular browser camera).</p>
+              <p className="muted">
+                Scan with Google Scanner, Phone Camera, or SyncDesk Mobile to open and auto-connect over Wi-Fi.
+              </p>
             </div>
           </div>
-          {state.qr.webQrDataUrl && (
-            <div className="qr-box" style={{ marginTop: "1rem", paddingTop: "1rem", borderTop: "1px solid rgba(255,255,255,0.1)" }}>
-              <img src={state.qr.webQrDataUrl} alt="SyncDesk Mobile Web UI QR code" />
-              <div>
-                <p>
-                  <strong>2. Phone Browser UI Preview QR</strong>
-                </p>
-                <p>
-                  <code>{state.qr.webPreviewUrl}</code>
-                </p>
-                <p className="muted">Scan with your normal phone camera on the same Wi-Fi to inspect the web UI.</p>
-              </div>
-            </div>
-          )}
         </section>
 
         {/* SyncDesk Private Mode */}
@@ -289,17 +282,24 @@ export default function App() {
             <button
               type="button"
               className="btn"
+              disabled={adbBusy}
               onClick={async () => {
                 if (!wirelessConnAddr.trim()) {
-                  setStatusMessage("Enter Wireless ADB Connect IP:PORT first.");
+                  setStatusMessage("Enter Wireless ADB Connect IP:PORT first (only needed for scrcpy screen mirroring).");
                   return;
                 }
-                const res = await window.syncdesk.connectAdbWireless(wirelessConnAddr.trim());
-                setStatusMessage(res.ok ? res.stdout : res.stderr || "ADB connect failed");
-                refresh();
+                setAdbBusy(true);
+                setStatusMessage(`Connecting ADB to ${wirelessConnAddr.trim()}...`);
+                try {
+                  const res = await window.syncdesk.connectAdbWireless(wirelessConnAddr.trim());
+                  setStatusMessage(res.ok ? res.stdout : res.stderr || "ADB connect failed");
+                } finally {
+                  setAdbBusy(false);
+                  refresh();
+                }
               }}
             >
-              Connect
+              {adbBusy ? "Connecting..." : "Connect"}
             </button>
           </div>
         </section>
