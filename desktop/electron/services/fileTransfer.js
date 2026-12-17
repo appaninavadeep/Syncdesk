@@ -121,14 +121,14 @@ class FileTransferServer extends EventEmitter {
 
     // Serve built-in Mobile Web Companion fallback directly from Desktop port 4546 when Vite 5173 is not running
     if (req.method === "GET" && !url.pathname.startsWith("/files/")) {
-      const websiteDist = path.join(__dirname, "..", "..", "..", "website", "dist");
-      if (fs.existsSync(websiteDist)) {
+      const distRoot = path.resolve(__dirname, "..", "..", "..", "website", "dist");
+      if (fs.existsSync(distRoot)) {
         const rel =
           url.pathname === "/" || url.pathname === "/mobile"
             ? "index.html"
             : url.pathname.replace(/^\/+/, "");
-        const resolved = path.resolve(websiteDist, rel);
-        if (resolved.startsWith(path.resolve(websiteDist)) && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+        const resolved = path.resolve(distRoot, rel);
+        if (resolved.startsWith(distRoot + path.sep) && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
           const ext = path.extname(resolved).toLowerCase();
           res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
           fs.createReadStream(resolved).pipe(res);

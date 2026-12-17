@@ -146,16 +146,28 @@ fun SyncDeskAppScreen(
                         wsClient.connect(host, wsPort, name)
                     },
                     onQrRaw = { raw ->
-                        runCatching {
-                            val json = JSONObject(raw)
-                            val host = json.getString("host")
-                            val wsPort = json.getInt("wsPort")
-                            val filePort = json.optInt("filePort", 4546)
-                            val name = json.optString("deviceName", "Windows Laptop")
+                        val parsed = runCatching {
+                            val trimmed = raw.trim()
+                            if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+                                val uri = Uri.parse(trimmed)
+                                val host = uri.getQueryParameter("host") ?: uri.host ?: ""
+                                val wsPort = uri.getQueryParameter("ws")?.toIntOrNull() ?: 4545
+                                val filePort = uri.getQueryParameter("file")?.toIntOrNull() ?: 4546
+                                Triple(host, wsPort, Pair(filePort, "Windows Laptop"))
+                            } else {
+                                val json = JSONObject(trimmed)
+                                Triple(
+                                    json.getString("host"),
+                                    json.getInt("wsPort"),
+                                    Pair(json.optInt("filePort", 4546), json.optString("deviceName", "Windows Laptop"))
+                                )
+                            }
+                        }.getOrNull()
+                        if (parsed != null && parsed.first.isNotBlank()) {
                             showQrScanner = false
-                            activeHost = host
-                            activeFilePort = filePort
-                            wsClient.connect(host, wsPort, name)
+                            activeHost = parsed.first
+                            activeFilePort = parsed.third.first
+                            wsClient.connect(parsed.first, parsed.second, parsed.third.second)
                         }
                     }
                 )

@@ -12,6 +12,7 @@ const {
 } = require("../electron/services/remoteInput");
 const { ScrcpyManager } = require("../electron/services/scrcpyManager");
 const { sanitizeFileName } = require("../electron/services/fileTransfer");
+const { DiscoveryService } = require("../electron/services/discovery");
 
 test("Two-way pairing, Private Mode gating, remote input dispatch, and file upload/download", async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "syncdesk-test-"));
@@ -244,4 +245,19 @@ test("Mobile accepts first, Desktop accepts second -> socket is authenticated fo
     await engine.stop();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test("Discovery generates Smart Connect URL QR and ScrcpyManager rejects startMirroring without an ADB device", async () => {
+  const discovery = new DiscoveryService({ wsPort: 4545, filePort: 4546 });
+  const qr = await discovery.generateQrPayload("654321");
+  assert.ok(qr.webPreviewUrl.startsWith("http://"));
+  assert.ok(qr.webPreviewUrl.includes("/mobile?host="));
+  assert.ok(qr.dataUrl.startsWith("data:image/png;base64,"));
+  assert.equal(qr.payload.host.startsWith("169.254."), false);
+
+  const scrcpy = new ScrcpyManager();
+  scrcpy.listDevices = async () => [];
+  const res = await scrcpy.startMirroring({});
+  assert.equal(res.started, false);
+  assert.match(res.error, /No Android USB or Wireless ADB device connected/);
 });

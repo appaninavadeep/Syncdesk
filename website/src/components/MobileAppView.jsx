@@ -219,6 +219,10 @@ export default function MobileAppView({ onExitMobile }) {
         setPrivateMode(msg.privateMode);
       } else if (msg.type === "pong" && msg.ts) {
         setLatencyMs(Math.max(1, Date.now() - msg.ts));
+      } else if (msg.type === "control:blocked") {
+        setStatusText(msg.reason || "Remote control is paused in SyncDesk Private Mode.");
+      } else if (msg.type === "error") {
+        setStatusText(msg.error || "SyncDesk returned an error.");
       } else if (msg.type === "session:disconnect") {
         setConnected(false);
         setStatusText("Session disconnected.");
@@ -249,8 +253,11 @@ export default function MobileAppView({ onExitMobile }) {
     }
 
     if (isHttps) {
+      setHost(cleanHost);
+      setWsPort(String(targetWsPort));
+      setFilePort(String(targetFilePort));
       setStatusText(
-        `Browser security blocks local ws:// from HTTPS. Open http://${cleanHost}:5173/mobile (or http://localhost:5173/mobile over USB) below.`
+        `Browser security blocks local ws:// from HTTPS. Tap "Switch to Local Wi-Fi Mode" below to connect to ${cleanHost}.`
       );
       return;
     }
@@ -706,6 +713,13 @@ export default function MobileAppView({ onExitMobile }) {
                 id="m-kbd"
                 value={keyboardDraft}
                 onChange={(e) => setKeyboardDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && keyboardDraft) {
+                    e.preventDefault();
+                    sendJson({ type: "remote:text", text: keyboardDraft });
+                    setKeyboardDraft("");
+                  }
+                }}
                 placeholder="Type text to send to Windows..."
               />
               <button
