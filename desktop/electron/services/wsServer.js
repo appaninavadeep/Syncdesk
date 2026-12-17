@@ -11,6 +11,7 @@ class SyncWebSocketServer extends EventEmitter {
     this.port = 0;
     this.activeClient = null; // { ws, deviceId, deviceName, authenticated }
     this.pendingSockets = new Map(); // requestId -> ws
+    this.heartbeatTimer = null;
   }
 
   async start(port = 0) {
@@ -25,6 +26,10 @@ class SyncWebSocketServer extends EventEmitter {
     });
 
     this.wss.on("connection", (ws, req) => {
+      ws.isAlive = true;
+      ws.on("pong", () => {
+        ws.isAlive = true;
+      });
       const state = {
         ws,
         deviceId: null,
@@ -34,6 +39,7 @@ class SyncWebSocketServer extends EventEmitter {
       };
 
       ws.on("message", (raw) => {
+        ws.isAlive = true;
         this.handleMessage(state, raw);
       });
 
@@ -52,10 +58,30 @@ class SyncWebSocketServer extends EventEmitter {
       });
     });
 
+    this.heartbeatTimer = setInterval(() => {
+      if (!this.wss) return;
+      for (const client of this.wss.clients) {
+        if (client.isAlive === false) {
+          client.terminate();
+          continue;
+        }
+        client.isAlive = false;
+        try {
+          client.ping();
+        } catch {
+          // Ignore closed sockets
+        }
+      }
+    }, 15000);
+
     return this.port;
   }
 
   async stop() {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
     if (!this.wss) return;
     if (this.activeClient?.ws) {
       this.activeClient.ws.close();
@@ -198,6 +224,9 @@ class SyncWebSocketServer extends EventEmitter {
       state.deviceId = msg.deviceId;
       state.deviceName = msg.deviceName || "Android Device";
       state.authenticated = true;
+      if (this.activeClient && this.activeClient.ws !== state.ws) {
+        this.activeClient.ws.close(1000, "Replaced by reconnecting session");
+      }
       this.activeClient = {
         ws: state.ws,
         deviceId: state.deviceId,

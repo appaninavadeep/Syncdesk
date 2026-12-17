@@ -69,6 +69,7 @@ export default function MobileAppView({ onExitMobile }) {
     paused: false
   });
   const [remoteView, setRemoteView] = useState("both"); // both | keyboard | touchpad
+  const [cursorSpeed, setCursorSpeed] = useState(2.4);
   const [transfers, setTransfers] = useState([]);
   const [desktopFiles, setDesktopFiles] = useState([]);
   const [fileFilter, setFileFilter] = useState("all"); // all | media | docs
@@ -82,8 +83,12 @@ export default function MobileAppView({ onExitMobile }) {
   const scanCanvasRef = useRef(null);
   const photoInputRef = useRef(null);
   const lastTouchRef = useRef(null);
+  const touchAccumRef = useRef({ x: 0, y: 0 });
   const activeUploadsRef = useRef(new Map());
   const connectTimerRef = useRef(null);
+  const reconnectTimerRef = useRef(null);
+  const reconnectAttemptRef = useRef(0);
+  const manualDisconnectRef = useRef(false);
   const deviceIdRef = useRef(getOrCreateDeviceId());
 
   const getFileBaseUrl = (targetHost = host, targetPort = filePort) => {
@@ -124,7 +129,12 @@ export default function MobileAppView({ onExitMobile }) {
   const sendJson = (obj) => {
     if (wsRef.current && wsRef.current.readyState === 1) {
       wsRef.current.send(JSON.stringify(obj));
+      return true;
     }
+    if (!manualDisconnectRef.current && !connecting && host && getSavedToken(host) && !isHttps) {
+      connectToLaptop(host, wsPort, filePort, true);
+    }
+    return false;
   };
 
   const stopCamera = () => {
@@ -139,26 +149,66 @@ export default function MobileAppView({ onExitMobile }) {
     if (paramAuto && paramHost && !isHttps) {
       connectToLaptop(paramHost, paramWs || "4545", paramFile || "4546");
     }
+
+    const handleResume = () => {
+      if (
+        document.visibilityState === "visible" &&
+        !manualDisconnectRef.current &&
+        !isHttps &&
+        host &&
+        getSavedToken(host) &&
+        (!wsRef.current || wsRef.current.readyState !== 1)
+      ) {
+        reconnectAttemptRef.current = 0;
+        connectToLaptop(host, wsPort, filePort, true);
+      }
+    };
+    window.addEventListener("online", handleResume);
+    document.addEventListener("visibilitychange", handleResume);
+
     return () => {
+      manualDisconnectRef.current = true;
+      window.removeEventListener("online", handleResume);
+      document.removeEventListener("visibilitychange", handleResume);
       stopCamera();
       if (connectTimerRef.current) window.clearTimeout(connectTimerRef.current);
+      if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
       wsRef.current?.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const openSocketCandidate = (urls, idx, cleanHost, targetWsPort) => {
+  const scheduleReconnect = (cleanHost, targetWsPort, targetFilePort) => {
+    if (manualDisconnectRef.current || !getSavedToken(cleanHost) || isHttps) return;
+    if (reconnectAttemptRef.current >= 12) {
+      setStatusText("Connection paused — tap Reconnect to resume.");
+      return;
+    }
+    const delayMs = Math.min(6000, 1200 + reconnectAttemptRef.current * 800);
+    reconnectAttemptRef.current += 1;
+    setStatusText(`Reconnecting to ${cleanHost}...`);
+    if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
+    reconnectTimerRef.current = window.setTimeout(() => {
+      connectToLaptop(cleanHost, targetWsPort, targetFilePort, true);
+    }, delayMs);
+  };
+
+  const openSocketCandidate = (urls, idx, cleanHost, targetWsPort, targetFilePort, silentReconnect) => {
     if (idx >= urls.length) {
       setConnecting(false);
       setConnected(false);
-      setStatusText(
-        `Could not reach ${cleanHost}:${targetWsPort}. Ensure SyncDesk Desktop is open on your laptop and both devices are on the same Wi-Fi.`
-      );
+      if (!manualDisconnectRef.current && getSavedToken(cleanHost)) {
+        scheduleReconnect(cleanHost, targetWsPort, targetFilePort);
+      } else {
+        setStatusText(
+          `Could not reach ${cleanHost}:${targetWsPort}. Ensure SyncDesk Desktop is open on your laptop and both devices are on the same Wi-Fi.`
+        );
+      }
       return;
     }
 
     const wsUrl = urls[idx];
-    setStatusText(`Connecting via ${wsUrl}...`);
+    if (!silentReconnect) setStatusText(`Connecting via ${wsUrl}...`);
     const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
 
@@ -167,18 +217,20 @@ export default function MobileAppView({ onExitMobile }) {
     connectTimerRef.current = window.setTimeout(() => {
       if (!opened && wsRef.current === ws) {
         ws.close();
-        openSocketCandidate(urls, idx + 1, cleanHost, targetWsPort);
+        openSocketCandidate(urls, idx + 1, cleanHost, targetWsPort, targetFilePort, silentReconnect);
       }
     }, 3500);
 
     ws.onopen = () => {
       if (wsRef.current !== ws) return;
       opened = true;
+      reconnectAttemptRef.current = 0;
       if (connectTimerRef.current) window.clearTimeout(connectTimerRef.current);
+      if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
       setConnecting(false);
       const token = getSavedToken(cleanHost);
       if (token) {
-        setStatusText("Verifying saved laptop pairing...");
+        if (!silentReconnect) setStatusText("Verifying saved laptop pairing...");
         ws.send(
           JSON.stringify({
             type: "auth:hello",
@@ -218,6 +270,7 @@ export default function MobileAppView({ onExitMobile }) {
         });
       } else if (msg.type === "pair:approved") {
         if (msg.token) saveToken(cleanHost, msg.token);
+        manualDisconnectRef.current = false;
         setPairingPrompt(null);
         setConnected(true);
         setStatusText(`Connected to ${cleanHost}`);
@@ -225,16 +278,19 @@ export default function MobileAppView({ onExitMobile }) {
         sendJson({ type: "ping", ts: Date.now() });
         setTab("remote");
       } else if (msg.type === "pair:rejected") {
+        manualDisconnectRef.current = true;
         setPairingPrompt(null);
         setConnected(false);
         setStatusText("Connection rejected on Windows laptop.");
       } else if (msg.type === "auth:ok") {
+        manualDisconnectRef.current = false;
         setConnected(true);
         setStatusText(`Connected to ${cleanHost}`);
         if (msg.privateMode) setPrivateMode(msg.privateMode);
         sendJson({ type: "ping", ts: Date.now() });
-        setTab("remote");
+        if (!silentReconnect) setTab("remote");
       } else if (msg.type === "auth:failed") {
+        manualDisconnectRef.current = true;
         clearToken(cleanHost);
         setConnected(false);
         setStatusText("Saved pairing expired or revoked — tap Connect again to re-pair.");
@@ -249,6 +305,7 @@ export default function MobileAppView({ onExitMobile }) {
       } else if (msg.type === "error") {
         setStatusText(msg.error || "SyncDesk returned an error.");
       } else if (msg.type === "session:disconnect") {
+        manualDisconnectRef.current = true;
         setConnected(false);
         setStatusText("Session disconnected.");
       }
@@ -258,10 +315,13 @@ export default function MobileAppView({ onExitMobile }) {
       if (wsRef.current !== ws) return;
       if (connectTimerRef.current) window.clearTimeout(connectTimerRef.current);
       if (!opened) {
-        openSocketCandidate(urls, idx + 1, cleanHost, targetWsPort);
+        openSocketCandidate(urls, idx + 1, cleanHost, targetWsPort, targetFilePort, silentReconnect);
       } else {
         setConnected(false);
         setConnecting(false);
+        if (!manualDisconnectRef.current && getSavedToken(cleanHost)) {
+          scheduleReconnect(cleanHost, targetWsPort, targetFilePort);
+        }
       }
     };
 
@@ -270,7 +330,12 @@ export default function MobileAppView({ onExitMobile }) {
     };
   };
 
-  const connectToLaptop = (targetHost = host, targetWsPort = wsPort, targetFilePort = filePort) => {
+  const connectToLaptop = (
+    targetHost = host,
+    targetWsPort = wsPort,
+    targetFilePort = filePort,
+    silentReconnect = false
+  ) => {
     const cleanHost = String(targetHost || "").trim();
     if (!cleanHost) {
       setStatusText("Enter your Windows laptop IP address first.");
@@ -286,6 +351,12 @@ export default function MobileAppView({ onExitMobile }) {
       );
       return;
     }
+
+    if (!silentReconnect) {
+      manualDisconnectRef.current = false;
+      reconnectAttemptRef.current = 0;
+    }
+    if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
 
     if (wsRef.current) {
       const prev = wsRef.current;
@@ -307,7 +378,7 @@ export default function MobileAppView({ onExitMobile }) {
     }
     candidates.push(`ws://${cleanHost}:${targetWsPort}`);
 
-    openSocketCandidate(candidates, 0, cleanHost, targetWsPort);
+    openSocketCandidate(candidates, 0, cleanHost, targetWsPort, targetFilePort, silentReconnect);
   };
 
   const handleQrPayload = (raw) => {
@@ -609,7 +680,7 @@ export default function MobileAppView({ onExitMobile }) {
     if (!connected) return undefined;
     const pingId = window.setInterval(() => {
       sendJson({ type: "ping", ts: Date.now() });
-    }, 20000);
+    }, 12000);
     return () => window.clearInterval(pingId);
   }, [connected]);
 
@@ -662,18 +733,32 @@ export default function MobileAppView({ onExitMobile }) {
         </div>
 
         <div className="cta-row">
-          {connected && (
+          {connected ? (
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={() => {
+                manualDisconnectRef.current = true;
+                if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
                 sendJson({ type: "session:disconnect" });
                 wsRef.current?.close();
                 setConnected(false);
+                setStatusText("Disconnected.");
               }}
             >
               Disconnect
             </button>
+          ) : (
+            host &&
+            getSavedToken(host) && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => connectToLaptop(host, wsPort, filePort, false)}
+              >
+                Reconnect
+              </button>
+            )
           )}
           <button type="button" className="btn btn-secondary btn-sm" onClick={onExitMobile}>
             Back to Website
@@ -826,25 +911,70 @@ export default function MobileAppView({ onExitMobile }) {
 
           {(remoteView === "both" || remoteView === "touchpad") && (
             <>
+              <div className="mobile-section-head">
+                <span className="muted" style={{ fontSize: "0.82rem" }}>
+                  Cursor Speed: <strong>{cursorSpeed}x</strong>
+                </span>
+                <div className="remote-view-switch" role="group" aria-label="Cursor speed">
+                  {[
+                    [1.8, "1.8x"],
+                    [2.4, "2.4x"],
+                    [3.2, "3.2x"]
+                  ].map(([spd, lbl]) => (
+                    <button
+                      key={spd}
+                      type="button"
+                      className={`tab-btn btn-sm ${cursorSpeed === spd ? "is-active" : ""}`}
+                      aria-selected={cursorSpeed === spd}
+                      onClick={() => setCursorSpeed(spd)}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div
                 className="touchpad-surface"
                 onPointerDown={(e) => {
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // Ignore unsupported capture
+                  }
                   lastTouchRef.current = { x: e.clientX, y: e.clientY };
+                  touchAccumRef.current = { x: 0, y: 0 };
                 }}
                 onPointerMove={(e) => {
                   if (!lastTouchRef.current || (e.buttons === 0 && e.pointerType === "mouse")) return;
-                  const dx = Math.round((e.clientX - lastTouchRef.current.x) * 1.5);
-                  const dy = Math.round((e.clientY - lastTouchRef.current.y) * 1.5);
+                  touchAccumRef.current.x += (e.clientX - lastTouchRef.current.x) * cursorSpeed;
+                  touchAccumRef.current.y += (e.clientY - lastTouchRef.current.y) * cursorSpeed;
                   lastTouchRef.current = { x: e.clientX, y: e.clientY };
+                  const dx = Math.trunc(touchAccumRef.current.x);
+                  const dy = Math.trunc(touchAccumRef.current.y);
                   if (dx !== 0 || dy !== 0) {
+                    touchAccumRef.current.x -= dx;
+                    touchAccumRef.current.y -= dy;
                     sendJson({ type: "remote:mouse_move", dx, dy });
                   }
                 }}
-                onPointerUp={() => {
+                onPointerUp={(e) => {
+                  try {
+                    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+                      e.currentTarget.releasePointerCapture(e.pointerId);
+                    }
+                  } catch {
+                    // Ignore
+                  }
                   lastTouchRef.current = null;
+                  touchAccumRef.current = { x: 0, y: 0 };
+                }}
+                onPointerCancel={() => {
+                  lastTouchRef.current = null;
+                  touchAccumRef.current = { x: 0, y: 0 };
                 }}
               >
-                Slide finger here for Wireless Mouse / Touchpad
+                Slide finger here for Wireless Mouse / Touchpad ({cursorSpeed}x)
               </div>
 
               <div className="cta-row">

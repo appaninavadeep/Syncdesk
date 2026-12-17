@@ -1581,12 +1581,12 @@ main p,
 }
 
 .kb60-led {
-  padding: 0.25rem 0.55rem;
+  padding: 0.18rem 0.45rem;
   border-radius: 6px;
   border: 1px solid rgba(0, 229, 255, 0.28);
   background: #0a0e17;
   color: #94a3b8;
-  font-size: 0.7rem;
+  font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   cursor: pointer;
@@ -1602,19 +1602,19 @@ main p,
 .kb60-quickbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.28rem;
 }
 
 .kb60-quickbar button {
   flex: 1 1 auto;
-  min-width: 40px;
-  min-height: 34px;
-  padding: 0.25rem 0.5rem;
-  border-radius: 8px;
+  min-width: 34px;
+  min-height: 29px;
+  padding: 0.2rem 0.42rem;
+  border-radius: 7px;
   border: 1px solid rgba(0, 229, 255, 0.35);
   background: #0c1220;
   color: #7df9ff;
-  font-size: 0.76rem;
+  font-size: 0.7rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -1628,39 +1628,43 @@ main p,
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 4px 2px 8px;
+  padding: 3px 1px 6px;
 }
 
 .kb60-chassis {
   width: 100%;
-  min-width: 430px;
+  min-width: 0;
   background: linear-gradient(180deg, #090d16, #04060b);
   border: 1.5px solid #00e5ff;
-  border-radius: 16px;
-  padding: 10px;
+  border-radius: 12px;
+  padding: 6px;
   display: grid;
-  gap: 6px;
+  gap: 4px;
   box-shadow:
-    0 0 26px rgba(0, 229, 255, 0.38),
-    inset 0 0 18px rgba(0, 229, 255, 0.22);
+    0 0 20px rgba(0, 229, 255, 0.34),
+    inset 0 0 14px rgba(0, 229, 255, 0.2);
 }
 
 .kb60-scroll.is-wide .kb60-chassis {
-  min-width: 680px;
+  min-width: 580px;
+}
+
+.kb60-scroll.is-wide .kb60-key {
+  height: 39px;
 }
 
 .kb60-row {
   display: flex;
-  gap: 5px;
+  gap: 3px;
   width: 100%;
 }
 
 .kb60-key {
   position: relative;
   min-width: 0;
-  height: 44px;
-  padding: 2px 3px;
-  border-radius: 8px;
+  height: 31px;
+  padding: 1px 2px;
+  border-radius: 6px;
   border: 1px solid rgba(0, 229, 255, 0.72);
   display: flex;
   flex-direction: column;
@@ -1677,51 +1681,51 @@ main p,
   background: linear-gradient(180deg, #ffffff 0%, #eaf3fb 74%, #67e8f9 100%);
   color: #0b1220;
   box-shadow:
-    0 3px 0 rgba(0, 229, 255, 0.78),
-    0 4px 12px rgba(0, 229, 255, 0.28);
+    0 2px 0 rgba(0, 229, 255, 0.78),
+    0 3px 8px rgba(0, 229, 255, 0.24);
 }
 
 .kb60-key.is-mod {
   background: linear-gradient(180deg, #171c28 0%, #0b0f18 76%, #024959 100%);
   color: #45f3ff;
   box-shadow:
-    0 3px 0 rgba(0, 212, 255, 0.72),
-    0 4px 12px rgba(0, 212, 255, 0.24);
+    0 2px 0 rgba(0, 212, 255, 0.72),
+    0 3px 8px rgba(0, 212, 255, 0.22);
 }
 
 .kb60-key:active {
-  transform: translateY(2px);
+  transform: translateY(1.5px);
   box-shadow:
     0 1px 0 rgba(0, 229, 255, 0.9),
-    0 0 16px rgba(0, 240, 255, 0.7);
+    0 0 12px rgba(0, 240, 255, 0.7);
 }
 
 .kb60-key.is-armed {
   border-color: #ffffff;
   background: linear-gradient(180deg, #00e5ff, #0284c7);
   color: #04101d;
-  box-shadow: 0 0 18px rgba(0, 240, 255, 0.85);
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.85);
 }
 
 .kb60-key.is-fn-lit {
   border-color: #38bdf8;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.6);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
 }
 
 .kb60-main {
-  font-size: 0.74rem;
+  font-size: 0.62rem;
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1;
   white-space: nowrap;
 }
 
 .kb60-sub {
-  font-size: 0.52rem;
+  font-size: 0.42rem;
   font-weight: 700;
   line-height: 1;
   margin-top: 1px;
   color: #0284c7;
-  opacity: 0.9;
+  opacity: 0.88;
 }
 
 .kb60-key.is-mod .kb60-sub {
