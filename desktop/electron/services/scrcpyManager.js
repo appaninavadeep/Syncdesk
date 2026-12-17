@@ -82,6 +82,27 @@ class ScrcpyManager extends EventEmitter {
     return execFileAsync(this.adbBin || resolveBinary("adb"), ["connect", hostPort]);
   }
 
+  async discoverMdnsServices() {
+    const res = await execFileAsync(this.adbBin || resolveBinary("adb"), ["mdns", "services"], 6000);
+    if (!res.ok) return [];
+    const services = [];
+    for (const line of res.stdout.split(/\r?\n/)) {
+      const match = line.match(/(\S+)\s+(_adb[^\s]+)\s+([^\s:]+:\d+)/);
+      if (match) {
+        services.push({
+          instance: match[1],
+          type: match[2],
+          address: match[3]
+        });
+      }
+    }
+    return services;
+  }
+
+  async enableTcpIp(port = 5555) {
+    return execFileAsync(this.adbBin || resolveBinary("adb"), ["tcpip", String(port)], 8000);
+  }
+
   buildArgs(options = {}) {
     const args = ["--window-title=SyncDesk Mobile Mirror"];
     if (options.serial) {
@@ -103,9 +124,20 @@ class ScrcpyManager extends EventEmitter {
     return args;
   }
 
-  startMirroring(options = {}) {
+  async startMirroring(options = {}) {
     if (this.activeProcess) {
       return { started: true, alreadyRunning: true, status: this.status };
+    }
+    if (!options.serial) {
+      const devices = await this.listDevices();
+      const online = devices.filter((d) => d.state === "device");
+      if (online.length === 0) {
+        const msg =
+          devices.length > 0
+            ? `ADB device found (${devices[0].serial}: ${devices[0].state}), please tap Allow USB Debugging on your phone.`
+            : "No Android USB or Wireless ADB device connected. Plug in USB (with USB Debugging ON) or connect Wireless ADB below first.";
+        return { started: false, error: msg, status: this.status };
+      }
     }
     const args = this.buildArgs(options);
     const child = spawn(this.scrcpyBin || resolveBinary("scrcpy"), args, {

@@ -16,7 +16,10 @@ export default function App() {
   const [wirelessPairAddr, setWirelessPairAddr] = useState("");
   const [wirelessPairCode, setWirelessPairCode] = useState("");
   const [wirelessConnAddr, setWirelessConnAddr] = useState("");
+  const [adbMdnsList, setAdbMdnsList] = useState([]);
   const [adbBusy, setAdbBusy] = useState(false);
+  const [mirrorMessage, setMirrorMessage] = useState("");
+  const [fileMessage, setFileMessage] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
 
   async function refresh() {
@@ -32,6 +35,11 @@ export default function App() {
     refresh();
     if (!window.syncdesk) return undefined;
 
+    // Auto-refresh IP / QR / USB ADB device state every 4s so Wi-Fi/Hotspot switches apply live
+    const pollId = window.setInterval(() => {
+      refresh();
+    }, 4000);
+
     const unsubs = [
       window.syncdesk.onPairingRequest((req) => setPairingPrompt(req)),
       window.syncdesk.onPairingRejected((info) => {
@@ -42,13 +50,17 @@ export default function App() {
       window.syncdesk.onPrivateModeChanged(() => refresh()),
       window.syncdesk.onMirrorStatus(() => refresh()),
       window.syncdesk.onMirrorError((msg) => {
+        setMirrorMessage(`Mirroring error: ${msg}`);
         setStatusMessage(`Mirroring error: ${msg}`);
         refresh();
       }),
       window.syncdesk.onTransferUpdated(() => refresh()),
       window.syncdesk.onQueueUpdated(() => refresh())
     ];
-    return () => unsubs.forEach((fn) => fn());
+    return () => {
+      window.clearInterval(pollId);
+      unsubs.forEach((fn) => fn());
+    };
   }, []);
 
   if (!state) {
@@ -102,7 +114,20 @@ export default function App() {
       <div className="grid">
         {/* Discovery & QR Code */}
         <section className="card">
-          <h2>1. Nearby Discovery &amp; QR Pairing</h2>
+          <div className="row" style={{ justifyContent: "space-between", marginBottom: "0.4rem" }}>
+            <h2 style={{ margin: 0 }}>1. Nearby Discovery &amp; QR Pairing</h2>
+            <button
+              type="button"
+              className="btn"
+              onClick={async () => {
+                await window.syncdesk.refreshQr();
+                await refresh();
+                setStatusMessage("QR code & Wi-Fi IP refreshed.");
+              }}
+            >
+              Refresh QR
+            </button>
+          </div>
           <p className="muted">
             Broadcasting mDNS <code>_syncdesk._tcp</code> on WS :{state.ports.wsPort} &amp; Files :
             {state.ports.filePort}
@@ -114,17 +139,46 @@ export default function App() {
                 <strong>Smart Mobile Connect QR</strong>
               </p>
               <p>
-                <strong>Host IP:</strong> {state.qr.payload.host} &bull; <strong>PIN:</strong>{" "}
+                <strong>Live Wi-Fi IP:</strong> {state.qr.payload.host} &bull; <strong>PIN:</strong>{" "}
                 {state.qr.payload.pin}
               </p>
               <p style={{ wordBreak: "break-all", fontSize: "0.82rem" }}>
                 <code>{state.qr.webPreviewUrl}</code>
               </p>
+              {state.qr.directDesktopUrl && (
+                <p style={{ wordBreak: "break-all", fontSize: "0.78rem", color: "#a0a0a0" }}>
+                  Fallback Desktop URL: <code>{state.qr.directDesktopUrl}</code>
+                </p>
+              )}
               <p className="muted">
                 Scan with Google Scanner, Phone Camera, or SyncDesk Mobile to open and auto-connect over Wi-Fi.
               </p>
             </div>
           </div>
+          {pairingPrompt && (
+            <div className="list-item" style={{ border: "1px solid #536dff", marginTop: "0.9rem" }}>
+              <span>
+                Incoming request: <strong>{pairingPrompt.deviceName}</strong> (Code{" "}
+                {pairingPrompt.verificationCode})
+              </span>
+              <div className="row">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => handlePairingDecision(true)}
+                >
+                  ACCEPT
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => handlePairingDecision(false)}
+                >
+                  REJECT
+                </button>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* SyncDesk Private Mode */}
@@ -179,23 +233,41 @@ export default function App() {
           <div className="row" style={{ justifyContent: "space-between" }}>
             <p className="muted">
               ADB: {state.tools.adbInstalled ? "Installed" : "Not Found"} &bull; scrcpy:{" "}
-              {state.tools.scrcpyInstalled ? "Installed" : "Not Found"}
+              {state.tools.scrcpyInstalled ? "Installed" : "Not Found"} &bull; Devices:{" "}
+              <strong>{state.adbDevices?.length || 0}</strong>
             </p>
             <button
               type="button"
               className="btn"
               onClick={async () => {
                 await window.syncdesk.recheckTools();
-                refresh();
+                await refresh();
+                setMirrorMessage("Checked ADB & USB/Wi-Fi devices.");
               }}
             >
-              Recheck Tools
+              Scan Devices
             </button>
           </div>
+
+          {state.adbDevices && state.adbDevices.length > 0 ? (
+            state.adbDevices.map((dev) => (
+              <div className="list-item" key={dev.serial}>
+                <span>
+                  ADB: <strong>{dev.serial}</strong> ({dev.state})
+                </span>
+              </div>
+            ))
+          ) : (
+            <p className="muted" style={{ marginTop: "0.5rem", fontSize: "0.84rem" }}>
+              No USB or Wireless ADB device attached yet. Plug in a USB cable (USB Debugging ON) or
+              pair Wireless Debugging below for screen mirroring.
+            </p>
+          )}
+
           {(!state.tools.adbInstalled || !state.tools.scrcpyInstalled) && (
             <p className="muted" style={{ marginTop: "0.5rem", fontSize: "0.85rem" }}>
               To enable mirroring, extract <code>scrcpy</code> (which includes <code>adb.exe</code>)
-              into <code>desktop\tools\scrcpy\</code> or add it to Windows PATH, then click Recheck Tools.
+              into <code>desktop\tools\scrcpy\</code> or add it to Windows PATH, then click Scan Devices.
             </p>
           )}
 
@@ -225,10 +297,21 @@ export default function App() {
             <button
               type="button"
               className="btn btn-primary"
-              disabled={!state.tools.scrcpyInstalled || state.mirrorStatus.running}
-              onClick={() =>
-                window.syncdesk.startMirror({ zoomLevel, orientation, turnScreenOff })
-              }
+              disabled={!state.tools.scrcpyInstalled || state.mirrorStatus.running || adbBusy}
+              onClick={async () => {
+                setMirrorMessage("Starting scrcpy screen mirror...");
+                const res = await window.syncdesk.startMirror({
+                  zoomLevel,
+                  orientation,
+                  turnScreenOff
+                });
+                if (res && res.started === false && res.error) {
+                  setMirrorMessage(res.error);
+                } else {
+                  setMirrorMessage("Mirroring window launched.");
+                }
+                refresh();
+              }}
             >
               {state.mirrorStatus.running ? "Mirroring Running" : "Start Mirroring"}
             </button>
@@ -236,37 +319,126 @@ export default function App() {
               <button
                 type="button"
                 className="btn btn-danger"
-                onClick={() => window.syncdesk.stopMirror()}
+                onClick={async () => {
+                  await window.syncdesk.stopMirror();
+                  setMirrorMessage("Mirroring stopped.");
+                  refresh();
+                }}
               >
                 Stop Mirroring
               </button>
             )}
+            <button
+              type="button"
+              className="btn"
+              disabled={adbBusy}
+              onClick={async () => {
+                setAdbBusy(true);
+                setMirrorMessage("Scanning local Wi-Fi for Android Wireless Debugging (mDNS)...");
+                try {
+                  const list = await window.syncdesk.discoverAdbMdns();
+                  setAdbMdnsList(list || []);
+                  if (!list || list.length === 0) {
+                    setMirrorMessage(
+                      "No Wireless Debugging service found. On Android open Settings -> Developer options -> Wireless debugging -> Pair device with pairing code (your phone generates the IP:PORT & 6-digit code)."
+                    );
+                  } else {
+                    const pairSvc = list.find((s) => s.type.includes("pairing"));
+                    const connSvc = list.find((s) => s.type.includes("connect"));
+                    if (pairSvc) setWirelessPairAddr(pairSvc.address);
+                    if (connSvc) setWirelessConnAddr(connSvc.address);
+                    setMirrorMessage(`Found ${list.length} Wireless ADB service(s).`);
+                  }
+                } finally {
+                  setAdbBusy(false);
+                }
+              }}
+            >
+              Find Wireless ADB
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={adbBusy}
+              onClick={async () => {
+                setAdbBusy(true);
+                setMirrorMessage("Switching USB-connected phone to Wireless ADB (port 5555)...");
+                try {
+                  const res = await window.syncdesk.enableAdbTcpIp();
+                  setMirrorMessage(
+                    res.ok
+                      ? `${res.stdout || "Enabled TCP/IP 5555"}. Now enter your Phone Wi-Fi IP:5555 in Connect below and unplug USB.`
+                      : res.stderr || "Plug in USB with USB Debugging enabled first."
+                  );
+                } finally {
+                  setAdbBusy(false);
+                  refresh();
+                }
+              }}
+            >
+              USB &rarr; Wi-Fi ADB
+            </button>
           </div>
+
+          <p className="muted" style={{ marginTop: "0.65rem", fontSize: "0.8rem" }}>
+            Wireless ADB Pairing Note: Android generates the IP:PORT &amp; 6-digit pairing code on
+            your phone under <strong>Developer options &rarr; Wireless debugging &rarr; Pair device with pairing code</strong>.
+          </p>
+
+          {adbMdnsList.map((svc) => (
+            <div className="list-item" key={`${svc.type}-${svc.address}`}>
+              <span>
+                {svc.type.includes("pairing") ? "Pair:" : "Connect:"} <code>{svc.address}</code>
+              </span>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  if (svc.type.includes("pairing")) setWirelessPairAddr(svc.address);
+                  else setWirelessConnAddr(svc.address);
+                }}
+              >
+                Use
+              </button>
+            </div>
+          ))}
 
           <div className="field-inline">
             <input
-              placeholder="Wireless ADB Pair IP:PORT"
+              placeholder="Phone Wireless Pair IP:PORT"
               value={wirelessPairAddr}
               onChange={(e) => setWirelessPairAddr(e.target.value)}
             />
             <input
-              placeholder="6-digit code"
+              placeholder="Phone 6-digit code"
               value={wirelessPairCode}
               onChange={(e) => setWirelessPairCode(e.target.value)}
             />
             <button
               type="button"
               className="btn"
+              disabled={adbBusy}
               onClick={async () => {
                 if (!wirelessPairAddr.trim() || !wirelessPairCode.trim()) {
-                  setStatusMessage("Enter both Wireless ADB IP:PORT and 6-digit pairing code.");
+                  setMirrorMessage(
+                    "Enter BOTH the IP:PORT and 6-digit pairing code shown on your Android phone (Wireless debugging -> Pair device with pairing code)."
+                  );
                   return;
                 }
-                const res = await window.syncdesk.pairAdbWireless(
-                  wirelessPairAddr.trim(),
-                  wirelessPairCode.trim()
-                );
-                setStatusMessage(res.ok ? res.stdout : res.stderr || "ADB pair failed");
+                setAdbBusy(true);
+                setMirrorMessage(`Pairing ADB with ${wirelessPairAddr.trim()}...`);
+                try {
+                  const res = await window.syncdesk.pairAdbWireless(
+                    wirelessPairAddr.trim(),
+                    wirelessPairCode.trim()
+                  );
+                  setMirrorMessage(
+                    res.ok ? res.stdout || "ADB Paired! Now click Connect below." : res.stderr || "ADB pair failed"
+                  );
+                } finally {
+                  setAdbBusy(false);
+                  refresh();
+                }
               }}
             >
               Pair
@@ -275,7 +447,7 @@ export default function App() {
 
           <div className="field-inline">
             <input
-              placeholder="Wireless ADB Connect IP:PORT"
+              placeholder="Phone Wireless ADB Connect IP:PORT"
               value={wirelessConnAddr}
               onChange={(e) => setWirelessConnAddr(e.target.value)}
             />
@@ -285,38 +457,68 @@ export default function App() {
               disabled={adbBusy}
               onClick={async () => {
                 if (!wirelessConnAddr.trim()) {
-                  setStatusMessage("Enter Wireless ADB Connect IP:PORT first (only needed for scrcpy screen mirroring).");
+                  setMirrorMessage(
+                    "Enter Phone Wireless Debugging IP:PORT (from Android Wireless debugging screen) or use USB cable."
+                  );
                   return;
                 }
                 setAdbBusy(true);
-                setStatusMessage(`Connecting ADB to ${wirelessConnAddr.trim()}...`);
+                setMirrorMessage(`Connecting ADB to ${wirelessConnAddr.trim()}...`);
                 try {
                   const res = await window.syncdesk.connectAdbWireless(wirelessConnAddr.trim());
-                  setStatusMessage(res.ok ? res.stdout : res.stderr || "ADB connect failed");
+                  setMirrorMessage(res.ok ? res.stdout : res.stderr || "ADB connect failed");
                 } finally {
                   setAdbBusy(false);
                   refresh();
                 }
               }}
             >
-              {adbBusy ? "Connecting..." : "Connect"}
+              {adbBusy ? "Working..." : "Connect"}
             </button>
           </div>
+
+          {mirrorMessage && (
+            <p className="muted" style={{ marginTop: "0.7rem", color: "#b7c2ff", fontSize: "0.86rem" }}>
+              {mirrorMessage}
+            </p>
+          )}
         </section>
 
         {/* Two-Way File Sharing */}
         <section className="card">
           <h2>4. Two-Way File Sharing</h2>
-          <p className="muted">Queue files for your phone or monitor incoming transfers.</p>
+          <p className="muted">
+            Queue files for your phone or monitor incoming transfers (Saved to{" "}
+            <code>{state.downloadDir || "Downloads/SyncDesk"}</code>).
+          </p>
           <div className="row" style={{ marginTop: "0.75rem" }}>
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => window.syncdesk.pickAndShareFile()}
+              onClick={async () => {
+                const queued = await window.syncdesk.pickAndShareFile();
+                if (queued) {
+                  setFileMessage(
+                    `Queued "${queued.fileName}". Tap "Check Laptop Queue" on your phone Files tab to download.`
+                  );
+                }
+              }}
             >
               Send File to Phone
             </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => window.syncdesk.openDownloadsFolder()}
+            >
+              Open Downloads Folder
+            </button>
           </div>
+          {fileMessage && (
+            <p className="muted" style={{ marginTop: "0.6rem", color: "#86efac", fontSize: "0.85rem" }}>
+              {fileMessage}
+            </p>
+          )}
 
           {state.outgoingFiles.map((file) => (
             <div className="list-item" key={file.id}>

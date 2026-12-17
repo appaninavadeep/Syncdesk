@@ -2,9 +2,9 @@ const os = require("node:os");
 const QRCode = require("qrcode");
 const { Bonjour } = require("bonjour-service");
 
-const VIRTUAL_NAME_PATTERN = /(vmware|vmnet|virtualbox|vbox|vethernet|wsl|hyper-v|docker|tailscale|zerotier)/i;
+const VIRTUAL_NAME_PATTERN = /(vmware|vmnet|virtualbox|vbox|vethernet|wsl|hyper-v|docker|tailscale|zerotier|mcafee|vpn|bluetooth|loopback)/i;
 
-function getLocalIPv4() {
+function listLocalIPv4() {
   const interfaces = os.networkInterfaces();
   const candidates = [];
 
@@ -12,19 +12,31 @@ function getLocalIPv4() {
     if (!entries) continue;
     for (const info of entries) {
       if (info.family !== "IPv4" || info.internal) continue;
+      // Ignore link-local APIPA (169.254.x.x) adapters such as inactive Wi-Fi Direct / VPN tunnels
+      if (info.address.startsWith("169.254.")) continue;
+
       let score = 0;
-      if (/wi-?fi|wlan/i.test(name)) score += 100;
-      else if (/ethernet/i.test(name)) score += 50;
-      if (VIRTUAL_NAME_PATTERN.test(name)) score -= 200;
-      if (info.address.startsWith("192.168.1.") || info.address.startsWith("192.168.0.") || info.address.startsWith("10.")) {
+      if (/^wi-?fi$/i.test(name) || /wlan/i.test(name)) score += 120;
+      else if (/wi-?fi/i.test(name)) score += 90;
+      else if (/ethernet/i.test(name)) score += 60;
+      if (VIRTUAL_NAME_PATTERN.test(name)) score -= 300;
+      if (
+        info.address.startsWith("192.168.") ||
+        info.address.startsWith("10.") ||
+        /^172\.(1[6-9]|2\d|3[0-1])\./.test(info.address)
+      ) {
         score += 20;
       }
-      candidates.push({ address: info.address, score });
+      candidates.push({ name, address: info.address, score });
     }
   }
 
   candidates.sort((a, b) => b.score - a.score);
-  return candidates[0]?.address || "127.0.0.1";
+  return candidates;
+}
+
+function getLocalIPv4() {
+  return listLocalIPv4()[0]?.address || "127.0.0.1";
 }
 
 class DiscoveryService {
@@ -69,25 +81,29 @@ class DiscoveryService {
   }
 
   async generateQrPayload(pin) {
-    const ip = getLocalIPv4();
+    const candidates = listLocalIPv4();
+    const ip = candidates[0]?.address || "127.0.0.1";
     const webPreviewUrl = `http://${ip}:5173/mobile?host=${encodeURIComponent(ip)}&ws=${this.wsPort}&file=${this.filePort}&pin=${encodeURIComponent(pin)}&auto=1`;
+    const directDesktopUrl = `http://${ip}:${this.filePort}/mobile?host=${encodeURIComponent(ip)}&ws=${this.wsPort}&file=${this.filePort}&pin=${encodeURIComponent(pin)}&auto=1`;
     const payload = {
       protocol: "syncdesk-v1",
       deviceName: this.deviceName,
       host: ip,
+      candidates,
       wsPort: this.wsPort,
       filePort: this.filePort,
       pin,
-      connectUrl: webPreviewUrl
+      connectUrl: webPreviewUrl,
+      directDesktopUrl
     };
-    // Encode a standard http:// URL so Google Scanner / Phone Camera opens SyncDesk Mobile directly (never Play Store)
+    // Encode standard http:// URL so Google Scanner / Phone Camera opens SyncDesk Mobile directly (never Play Store)
     const dataUrl = await QRCode.toDataURL(webPreviewUrl, {
       color: { dark: "#080808", light: "#FFFFFF" },
       margin: 2,
       width: 240
     });
-    return { payload, dataUrl, webPreviewUrl, webQrDataUrl: null };
+    return { payload, dataUrl, webPreviewUrl, directDesktopUrl, webQrDataUrl: null };
   }
 }
 
-module.exports = { DiscoveryService, getLocalIPv4 };
+module.exports = { DiscoveryService, getLocalIPv4, listLocalIPv4 };

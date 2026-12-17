@@ -1,5 +1,5 @@
 const path = require("node:path");
-const { app, BrowserWindow, ipcMain, dialog } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell } = require("electron");
 const { SyncDesktopEngine } = require("./services/syncEngine");
 
 let mainWindow = null;
@@ -85,9 +85,15 @@ app.whenReady().then(async () => {
       pairedDevices: engine.pairingManager.listPairedDevices(),
       transfers: engine.fileTransfer.listTransfers(),
       outgoingFiles: engine.fileTransfer.listOutgoingFiles(),
+      downloadDir: engine.fileTransfer.downloadDir,
       mirrorStatus: engine.scrcpyManager.status,
       remoteInputAvailable: engine.remoteInput.available
     };
+  });
+
+  ipcMain.handle("syncdesk:refresh-qr", async () => {
+    const newPin = engine.pairingManager.rotatePin();
+    return engine.discovery.generateQrPayload(newPin);
   });
 
   ipcMain.handle("syncdesk:respond-pairing", (_e, { requestId, accepted }) => {
@@ -120,11 +126,16 @@ app.whenReady().then(async () => {
 
   ipcMain.handle("syncdesk:recheck-tools", () => engine.scrcpyManager.checkTools());
   ipcMain.handle("syncdesk:adb-devices", () => engine.scrcpyManager.listDevices());
+  ipcMain.handle("syncdesk:adb-mdns", () => engine.scrcpyManager.discoverMdnsServices());
+  ipcMain.handle("syncdesk:adb-tcpip", () => engine.scrcpyManager.enableTcpIp(5555));
   ipcMain.handle("syncdesk:adb-pair", (_e, { hostPort, code }) =>
     engine.scrcpyManager.pairWireless(hostPort, code)
   );
   ipcMain.handle("syncdesk:adb-connect", (_e, hostPort) =>
     engine.scrcpyManager.connectWireless(hostPort)
+  );
+  ipcMain.handle("syncdesk:open-downloads", () =>
+    shell.openPath(engine.fileTransfer.downloadDir)
   );
 
   ipcMain.handle("syncdesk:pick-and-share-file", async () => {

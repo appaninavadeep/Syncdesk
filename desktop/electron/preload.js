@@ -8,6 +8,7 @@ function subscribe(channel, callback) {
 
 contextBridge.exposeInMainWorld("syncdesk", {
   getState: () => ipcRenderer.invoke("syncdesk:get-state"),
+  refreshQr: () => ipcRenderer.invoke("syncdesk:refresh-qr"),
   respondPairing: (requestId, accepted) =>
     ipcRenderer.invoke("syncdesk:respond-pairing", { requestId, accepted }),
   disconnect: () => ipcRenderer.invoke("syncdesk:disconnect"),
@@ -17,11 +18,14 @@ contextBridge.exposeInMainWorld("syncdesk", {
   stopMirror: () => ipcRenderer.invoke("syncdesk:stop-mirror"),
   recheckTools: () => ipcRenderer.invoke("syncdesk:recheck-tools"),
   listAdbDevices: () => ipcRenderer.invoke("syncdesk:adb-devices"),
+  discoverAdbMdns: () => ipcRenderer.invoke("syncdesk:adb-mdns"),
+  enableAdbTcpIp: () => ipcRenderer.invoke("syncdesk:adb-tcpip"),
   pairAdbWireless: (hostPort, code) =>
     ipcRenderer.invoke("syncdesk:adb-pair", { hostPort, code }),
   connectAdbWireless: (hostPort) =>
     ipcRenderer.invoke("syncdesk:adb-connect", hostPort),
   pickAndShareFile: () => ipcRenderer.invoke("syncdesk:pick-and-share-file"),
+  openDownloadsFolder: () => ipcRenderer.invoke("syncdesk:open-downloads"),
   cancelTransfer: (transferId) => ipcRenderer.invoke("syncdesk:cancel-transfer", transferId),
   onPairingRequest: (cb) => subscribe("syncdesk:pairing-request", cb),
   onPairingRejected: (cb) => subscribe("syncdesk:pairing-rejected", cb),

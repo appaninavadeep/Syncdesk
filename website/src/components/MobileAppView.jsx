@@ -29,7 +29,7 @@ export default function MobileAppView({ onExitMobile }) {
     window.location.hostname &&
     !window.location.hostname.endsWith(".vercel.app")
       ? window.location.hostname
-      : "192.168.1.146");
+      : "");
 
   const isHttps =
     typeof window !== "undefined" && window.location.protocol === "https:";
@@ -600,8 +600,13 @@ export default function MobileAppView({ onExitMobile }) {
           {scannerNote && <p className="muted">{scannerNote}</p>}
 
           <div className="field">
-            <label htmlFor="m-host">Windows Laptop IP</label>
-            <input id="m-host" value={host} onChange={(e) => setHost(e.target.value)} />
+            <label htmlFor="m-host">Windows Laptop IP (shown in SyncDesk Desktop QR box)</label>
+            <input
+              id="m-host"
+              value={host}
+              placeholder="e.g. 10.214.220.187"
+              onChange={(e) => setHost(e.target.value)}
+            />
           </div>
           <div className="grid-2">
             <div className="field">

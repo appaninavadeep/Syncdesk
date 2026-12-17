@@ -5,6 +5,15 @@ const os = require("node:os");
 const path = require("node:path");
 const EventEmitter = require("node:events");
 
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png"
+};
+
 function sanitizeFileName(rawName) {
   const base = path.basename(String(rawName || "unnamed-file"));
   return base.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").slice(0, 180) || "unnamed-file";
@@ -108,6 +117,26 @@ class FileTransferServer extends EventEmitter {
       return;
     }
 
+    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+
+    // Serve built-in Mobile Web Companion fallback directly from Desktop port 4546 when Vite 5173 is not running
+    if (req.method === "GET" && !url.pathname.startsWith("/files/")) {
+      const websiteDist = path.join(__dirname, "..", "..", "..", "website", "dist");
+      if (fs.existsSync(websiteDist)) {
+        const rel =
+          url.pathname === "/" || url.pathname === "/mobile"
+            ? "index.html"
+            : url.pathname.replace(/^\/+/, "");
+        const resolved = path.resolve(websiteDist, rel);
+        if (resolved.startsWith(path.resolve(websiteDist)) && fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+          const ext = path.extname(resolved).toLowerCase();
+          res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
+          fs.createReadStream(resolved).pipe(res);
+          return;
+        }
+      }
+    }
+
     if (!this.isAuthorized(req)) {
       res.writeHead(401, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: "Unauthorized device token." }));
@@ -119,8 +148,6 @@ class FileTransferServer extends EventEmitter {
       res.end(JSON.stringify({ error: "File sharing is paused in Private Mode." }));
       return;
     }
-
-    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
 
     if (req.method === "GET" && url.pathname === "/files/list") {
       res.writeHead(200, { "Content-Type": "application/json" });
