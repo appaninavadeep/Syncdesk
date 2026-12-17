@@ -7,7 +7,7 @@ const THEMES = [
   { id: "white", label: "White" }
 ];
 
-export default function Navbar({ theme, onChangeTheme }) {
+export default function Navbar({ theme, onChangeTheme, onNavigate }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeHref, setActiveHref] = useState("#home");
 
@@ -34,7 +34,7 @@ export default function Navbar({ theme, onChangeTheme }) {
   return (
     <header className="navbar">
       <div className="container navbar-inner">
-        <a href="#home" className="brand" aria-label="SyncDesk Home">
+        <a href="#home" className="brand" aria-label="SyncDesk Home" onClick={() => onNavigate?.("#home")}>
           <span className="brand-icon" aria-hidden="true">
             SD
           </span>
@@ -57,6 +57,7 @@ export default function Navbar({ theme, onChangeTheme }) {
                     onClick={() => {
                       setActiveHref(item.href);
                       setMenuOpen(false);
+                      onNavigate?.(item.href);
                     }}
                   >
                     {item.label}
@@ -81,7 +82,10 @@ export default function Navbar({ theme, onChangeTheme }) {
               <a
                 href="#download"
                 className="nav-cta-pill"
-                onClick={() => setMenuOpen(false)}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onNavigate?.("#download");
+                }}
               >
                 Get Started
               </a>
@@ -90,7 +94,7 @@ export default function Navbar({ theme, onChangeTheme }) {
         </nav>
 
         <div className="nav-actions">
-          <a href="#security" className="nav-status-pill" title="Local-first connectivity ready">
+          <a href="#security" className="nav-status-pill" title="Local-first connectivity ready" onClick={() => onNavigate?.("#security")}>
             <span className="status-dot" aria-hidden="true" />
             <span>Local-first ready</span>
           </a>
@@ -109,7 +113,7 @@ export default function Navbar({ theme, onChangeTheme }) {
             ))}
           </div>
 
-          <a href="#download" className="nav-cta-pill">
+          <a href="#download" className="nav-cta-pill" onClick={() => onNavigate?.("#download")}>
             Get Started
           </a>
           <button

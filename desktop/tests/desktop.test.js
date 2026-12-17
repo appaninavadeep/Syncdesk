@@ -122,6 +122,13 @@ test("Two-way pairing, Private Mode gating, remote input dispatch, and file uplo
     });
     assert.equal(unauthRes.status, 401);
 
+    // Browser CORS preflight must succeed with 204
+    const corsRes = await fetch(`http://127.0.0.1:${ports.filePort}/files/upload`, {
+      method: "OPTIONS"
+    });
+    assert.equal(corsRes.status, 204);
+    assert.equal(corsRes.headers.get("access-control-allow-origin"), "*");
+
     // Queue outgoing file from Windows and download as Android
     const sampleOutPath = path.join(tmpDir, "laptop-doc.txt");
     fs.writeFileSync(sampleOutPath, "From Windows Laptop");

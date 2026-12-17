@@ -6,6 +6,7 @@ import ProductPreview from "./components/ProductPreview";
 import FaqAccordion from "./components/FaqAccordion";
 import ContactSection from "./components/ContactSection";
 import AnimatedFooter from "./components/AnimatedFooter";
+import MobileAppView from "./components/MobileAppView";
 import { BENEFITS, FEATURES, STEPS } from "./data/siteContent";
 
 const DEFAULT_RELEASES = [
@@ -36,6 +37,11 @@ const RELEASES_API =
 
 export default function App() {
   const [releases, setReleases] = useState(DEFAULT_RELEASES);
+  const [downloadModal, setDownloadModal] = useState(null);
+  const [isMobileView, setIsMobileView] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.location.pathname === "/mobile" || window.location.hash === "#/mobile";
+  });
   const [theme, setTheme] = useState(() => {
     try {
       const saved = window.localStorage.getItem("syncdesk-theme");
@@ -44,6 +50,16 @@ export default function App() {
       return "default";
     }
   });
+
+  useEffect(() => {
+    const syncRoute = () => {
+      setIsMobileView(
+        window.location.pathname === "/mobile" || window.location.hash === "#/mobile"
+      );
+    };
+    window.addEventListener("popstate", syncRoute);
+    return () => window.removeEventListener("popstate", syncRoute);
+  }, []);
 
   useEffect(() => {
     fetch(`${RELEASES_API}/api/releases`)
@@ -66,6 +82,32 @@ export default function App() {
       // Ignore storage failures
     }
   }, [theme]);
+
+  const openMobileInterface = () => {
+    window.history.pushState({}, "", "/mobile");
+    setIsMobileView(true);
+    window.scrollTo(0, 0);
+  };
+
+  const closeMobileInterface = (targetHash) => {
+    window.history.pushState({}, "", targetHash || "/");
+    setIsMobileView(false);
+    if (typeof targetHash === "string" && targetHash.startsWith("#")) {
+      window.setTimeout(() => {
+        document.getElementById(targetHash.slice(1))?.scrollIntoView();
+      }, 60);
+    }
+  };
+
+  if (isMobileView) {
+    return (
+      <>
+        <CursorEffects />
+        <Navbar theme={theme} onChangeTheme={setTheme} onNavigate={closeMobileInterface} />
+        <MobileAppView onExitMobile={() => closeMobileInterface("/")} />
+      </>
+    );
+  }
 
   return (
     <>
@@ -263,21 +305,26 @@ export default function App() {
               </ul>
               <div className="cta-row" style={{ marginTop: "1.25rem" }}>
                 {releases.map((rel) => {
-                  const label =
-                    rel.platform === "windows" ? "Get Windows App" : "Get Android App";
+                  const isWin = rel.platform === "windows";
+                  const label = isWin ? "Get Windows App" : "Get Android App";
                   return (
-                    <a
+                    <button
                       key={rel.platform}
-                      href={rel.download_url || "https://github.com/appaninavadeep/Syncdesk"}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={`btn ${rel.platform === "windows" ? "btn-primary" : "btn-secondary"}`}
-                      title={`${rel.format} (${rel.version})`}
+                      type="button"
+                      className={`btn ${isWin ? "btn-primary" : "btn-secondary"}`}
+                      onClick={() => setDownloadModal(rel)}
                     >
                       {label}
-                    </a>
+                    </button>
                   );
                 })}
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={openMobileInterface}
+                >
+                  Open Mobile App Now
+                </button>
               </div>
             </article>
 
@@ -327,6 +374,95 @@ export default function App() {
 
       {/* 13. Animated Agency Footer */}
       <AnimatedFooter />
+
+      {downloadModal && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div className="card modal-dialog-card">
+            <p className="eyebrow">
+              {downloadModal.platform === "windows" ? "WINDOWS DESKTOP APP" : "ANDROID MOBILE APP"}
+            </p>
+            <h2>
+              {downloadModal.platform === "windows"
+                ? "SyncDesk for Windows"
+                : "SyncDesk for Android"}
+            </h2>
+            {downloadModal.platform === "android" ? (
+              <>
+                <p className="muted">
+                  Use the built-in <strong>Mobile Companion Web App</strong> right now in your phone
+                  browser (QR scanner, touchpad, keyboard, media keys, lock, and file sharing) — no
+                  APK install required!
+                </p>
+                <div className="cta-row" style={{ marginTop: "1rem" }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setDownloadModal(null);
+                      openMobileInterface();
+                    }}
+                  >
+                    Open Mobile App Now
+                  </button>
+                  {downloadModal.download_url?.endsWith(".apk") ? (
+                    <a
+                      href={downloadModal.download_url}
+                      download
+                      className="btn btn-secondary"
+                    >
+                      Download .APK
+                    </a>
+                  ) : (
+                    <a
+                      href={downloadModal.download_url || "https://github.com/appaninavadeep/Syncdesk"}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn btn-secondary"
+                    >
+                      Build APK from Source
+                    </a>
+                  )}
+                </div>
+                {!downloadModal.download_url?.endsWith(".apk") && (
+                  <p className="muted" style={{ marginTop: "0.75rem", fontSize: "0.84rem" }}>
+                    To make a direct `.apk` file download here, build `app-debug.apk` in Android
+                    Studio, upload it to GitHub Releases, and paste its `.apk` link into Supabase
+                    `app_releases`.
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="muted">
+                  {downloadModal.download_url?.endsWith(".exe")
+                    ? "Your Windows installer is ready to download."
+                    : "Run `cd desktop && npm start` on Windows, or upload a packaged `.exe` installer to GitHub Releases and set its URL in Supabase `app_releases`."}
+                </p>
+                <div className="cta-row" style={{ marginTop: "1rem" }}>
+                  <a
+                    href={downloadModal.download_url || "https://github.com/appaninavadeep/Syncdesk"}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-primary"
+                  >
+                    {downloadModal.download_url?.endsWith(".exe")
+                      ? "Download .EXE"
+                      : "View Windows Source"}
+                  </a>
+                </div>
+              </>
+            )}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              style={{ marginTop: "1rem" }}
+              onClick={() => setDownloadModal(null)}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }
