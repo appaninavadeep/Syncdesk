@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SyncDesk UI/UX Design System &amp; Wireframe | Phase 1</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand" aria-label="SyncDesk Design System Home">
+        <span class="brand-mark" aria-hidden="true">SD</span>
+        <span class="brand-text">SYNCDESK</span>
+        <span class="badge">Phase 1 UI/UX</span>
+      </a>
+
+      <nav aria-label="Design System Sections">
+        <ul class="nav-links">
+          <li><a href="#tokens">Colors</a></li>
+          <li><a href="#components">Components</a></li>
+          <li><a href="#mockup">Device Mockup</a></li>
+          <li><a href="#wireframe">Wireframe</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <section id="top" class="hero container">
+      <p class="eyebrow">PHASE 1 DELIVERABLE &bull; DESIGN SYSTEM &amp; PROTOTYPE</p>
+      <h1>ONE CONNECTION. TWO DEVICES. <span class="gradient-text">TOTAL CONTROL.</span></h1>
+      <p class="lead">
+        This interactive blueprint defines SyncDesk&rsquo;s visual language, accessible dark-mode tokens,
+        two-way device permission flow, and the 13-section landing page wireframe before we build Phase 2.
+      </p>
+      <div class="hero-actions">
+        <button type="button" class="btn btn-primary" id="open-permission-demo">
+          Preview Two-Way Permission Prompt
+        </button>
+        <a href="#wireframe" class="btn btn-secondary">View 13-Section Wireframe</a>
+      </div>
+    </section>
+
+    <section id="tokens" class="section container">
+      <div class="section-head">
+        <h2>1. Color Palette &amp; Accessibility Tokens</h2>
+        <p class="muted">Click any color card to copy its hex value.</p>
+      </div>
+
+      <div class="swatch-grid">
+        <button type="button" class="swatch-card" data-copy="#080808">
+          <span class="swatch-color" style="background-color: #080808;"></span>
+          <span class="swatch-meta">
+            <strong>Primary Background</strong>
+            <code>#080808</code>
+          </span>
+        </button>
+
+        <button type="button" class="swatch-card" data-copy="#111111">
+          <span class="swatch-color" style="background-color: #111111;"></span>
+          <span class="swatch-meta">
+            <strong>Secondary Card Surface</strong>
+            <code>#111111</code>
+          </span>
+        </button>
+
+        <button type="button" class="swatch-card" data-copy="#536DFF">
+          <span class="swatch-color" style="background-color: #536DFF;"></span>
+          <span class="swatch-meta">
+            <strong>Primary Brand Accent</strong>
+            <code>#536DFF</code>
+          </span>
+        </button>
+
+        <button type="button" class="swatch-card" data-copy="#9B6CFF">
+          <span class="swatch-color" style="background-color: #9B6CFF;"></span>
+          <span class="swatch-meta">
+            <strong>Secondary Purple Accent</strong>
+            <code>#9B6CFF</code>
+          </span>
+        </button>
+
+        <button type="button" class="swatch-card" data-copy="#FFFFFF">
+          <span class="swatch-color" style="background-color: #FFFFFF;"></span>
+          <span class="swatch-meta">
+            <strong>Primary Text</strong>
+            <code>#FFFFFF</code>
+          </span>
+        </button>
+
+        <button type="button" class="swatch-card" data-copy="#A0A0A0">
+          <span class="swatch-color" style="background-color: #A0A0A0;"></span>
+          <span class="swatch-meta">
+            <strong>Secondary Text</strong>
+            <code>#A0A0A0</code>
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <section id="components" class="section container">
+      <div class="section-head">
+        <h2>2. Core UI Components &amp; Status Indicators</h2>
+        <p class="muted">Every status pairs iconography and text with color for clarity.</p>
+      </div>
+
+      <div class="component-grid">
+        <article class="card">
+          <h3>Buttons &amp; Interactive Controls</h3>
+          <p class="muted">High-contrast targets with visible keyboard focus rings.</p>
+          <div class="button-row">
+            <button type="button" class="btn btn-primary">Download App</button>
+            <button type="button" class="btn btn-secondary">Explore Features</button>
+            <button type="button" class="btn btn-danger">Disconnect</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3>Connection &amp; Private Mode Badges</h3>
+          <p class="muted">Used across the Windows desktop app and Android companion app.</p>
+          <div class="badge-stack">
+            <span class="status-pill status-connected">
+              <span aria-hidden="true">&#10003;</span> Connected &bull; Local Wi-Fi
+            </span>
+            <span class="status-pill status-private">
+              <span aria-hidden="true">&#128274;</span> Private Mode: Mirroring Paused
+            </span>
+            <span class="status-pill status-pending">
+              <span aria-hidden="true">&#8987;</span> Awaiting Two-Way Approval
+            </span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="mockup" class="section container">
+      <div class="section-head">
+        <h2>3. Interactive Mobile &harr; Laptop Mockup Preview</h2>
+        <p class="muted">Test how Private Mode controls screen mirroring independently from remote control.</p>
+      </div>
+
+      <div class="mockup-controls" role="group" aria-label="Mockup state controls">
+        <button type="button" class="btn btn-secondary" id="toggle-mirror-btn" aria-pressed="true">
+          Mirroring: ON
+        </button>
+        <button type="button" class="btn btn-secondary" id="toggle-remote-btn" aria-pressed="true">
+          Remote Control: ON
+        </button>
+      </div>
+
+      <div class="device-stage">
+        <div class="laptop-frame" aria-label="Windows laptop preview">
+          <div class="laptop-topbar">
+            <span>SyncDesk Windows Client</span>
+            <span id="laptop-session-label">Mirroring Active (9:16 Aspect Preserved)</span>
+          </div>
+          <div class="laptop-screen">
+            <div class="phone-mirror" id="phone-mirror-view">
+              <div class="phone-notch" aria-hidden="true"></div>
+              <div class="phone-screen-content" id="phone-screen-content">
+                <p class="phone-time">22:25</p>
+                <p class="phone-title">Android Device</p>
+                <div class="phone-tile">Wi-Fi Local Link &bull; Active</div>
+                <div class="phone-tile">Native Resolution Preserved</div>
+                <div class="phone-tile">Touchpad &amp; Keyboard Ready</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="wireframe" class="section container">
+      <div class="section-head">
+        <h2>4. Landing Page 13-Section Blueprint (Phase 2 Plan)</h2>
+        <p class="muted">Every section required for the public SyncDesk startup website.</p>
+      </div>
+
+      <ol class="wireframe-grid">
+        <li class="wire-card"><span class="wire-num">01</span><h3>Hero Section</h3><p class="muted">Heading, description, Download &amp; Explore CTAs, live Mobile-in-Laptop mockup.</p></li>
+        <li class="wire-card"><span class="wire-num">02</span><h3>About SyncDesk</h3><p class="muted">Why local-first two-way connectivity matters without cloud lock-in.</p></li>
+        <li class="wire-card"><span class="wire-num">03</span><h3>Benefits</h3><p class="muted">Speed, zero hidden access, works offline on local Wi-Fi or USB.</p></li>
+        <li class="wire-card"><span class="wire-num">04</span><h3>Main Features</h3><p class="muted">Discovery, Two-Way Permissions, Mirroring, Remote Control, Screen-Off, Private Mode, File Sharing.</p></li>
+        <li class="wire-card"><span class="wire-num">05</span><h3>How It Works</h3><p class="muted">3-step flow: Launch Apps &rarr; Accept on Both Devices &rarr; Control &amp; Share.</p></li>
+        <li class="wire-card"><span class="wire-num">06</span><h3>Device Compatibility</h3><p class="muted">Windows 10/11 laptops, Android 10+ smartphones, USB &amp; Wi-Fi modes.</p></li>
+        <li class="wire-card"><span class="wire-num">07</span><h3>Security &amp; Privacy</h3><p class="muted">Mutual approval, Private Mode separation, OS indicator compliance.</p></li>
+        <li class="wire-card"><span class="wire-num">08</span><h3>Product Screenshots</h3><p class="muted">Interactive tabs previewing Mirroring, Remote Pad, and File Transfer.</p></li>
+        <li class="wire-card"><span class="wire-num">09</span><h3>Pricing</h3><p class="muted">Free Local Edition vs. clearly labeled Coming Soon upgrades.</p></li>
+        <li class="wire-card"><span class="wire-num">10</span><h3>Testimonials</h3><p class="muted">Honest early-access / beta feedback placeholders (no fabricated metrics).</p></li>
+        <li class="wire-card"><span class="wire-num">11</span><h3>FAQs</h3><p class="muted">Clear answers on 5 cm discovery reality, screen-off rules, and USB Debugging.</p></li>
+        <li class="wire-card"><span class="wire-num">12</span><h3>Contact Us</h3><p class="muted">Validated form connected to Phase 3 Express + SQLite backend.</p></li>
+        <li class="wire-card"><span class="wire-num">13</span><h3>Footer</h3><p class="muted">Navigation links, privacy summary, and GitHub repository reference.</p></li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>SYNCDESK &bull; Phase 1 UI/UX Design System</p>
+      <p class="muted">Background #080808 &bull; Cards #111111 &bull; Accents #536DFF &rarr; #9B6CFF</p>
+    </div>
+  </footer>
+
+  <dialog id="permission-dialog" class="permission-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-card">
+      <p class="eyebrow">TWO-WAY SECURITY CHECK</p>
+      <h2 id="dialog-title">Nearby device detected!</h2>
+      <p class="muted">
+        <strong>Pixel / Android Smartphone</strong> found on your local network.
+        Both devices must accept before any session begins.
+      </p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-primary" id="accept-demo-btn">Accept</button>
+        <button type="button" class="btn btn-danger" id="reject-demo-btn">Reject</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast-region" aria-live="polite" id="live-announcer"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

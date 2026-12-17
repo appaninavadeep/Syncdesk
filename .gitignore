@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Builds & Outputs
+dist/
+build/
+out/
+release/
+*.exe
+*.apk
+*.aab
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Database & Local State
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# Android Studio / Gradle
+android/.gradle/
+android/local.properties
+android/.idea/
+android/app/build/
+*.iml
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/
+!.vscode/extensions.json
