@@ -113,8 +113,12 @@ class PairingManager {
     if (expected.length !== provided.length) return false;
     const ok = crypto.timingSafeEqual(expected, provided);
     if (ok) {
-      device.lastSeenAt = new Date().toISOString();
-      this.save();
+      const now = Date.now();
+      const prev = device.lastSeenAt ? Date.parse(device.lastSeenAt) : 0;
+      if (!prev || now - prev > 60_000) {
+        device.lastSeenAt = new Date(now).toISOString();
+        this.save();
+      }
     }
     return ok;
   }

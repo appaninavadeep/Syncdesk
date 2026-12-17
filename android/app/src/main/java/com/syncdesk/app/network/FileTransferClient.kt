@@ -21,6 +21,7 @@ import okio.BufferedSink
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.UUID
 
 class FileTransferClient(private val context: Context) {
@@ -101,7 +102,8 @@ class FileTransferClient(private val context: Context) {
             override fun contentLength(): Long = if (fileSize > 0) fileSize else -1L
 
             override fun writeTo(sink: BufferedSink) {
-                val input = resolver.openInputStream(uri) ?: return
+                val input = resolver.openInputStream(uri)
+                    ?: throw IOException("Cannot open selected file")
                 input.use { stream ->
                     val buffer = ByteArray(16 * 1024)
                     var sent = 0L
@@ -190,6 +192,9 @@ class FileTransferClient(private val context: Context) {
 
         try {
             call.execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    throw IllegalStateException("Download failed with HTTP ${resp.code}")
+                }
                 val stream = resp.body?.byteStream() ?: throw IllegalStateException("Empty body")
                 FileOutputStream(target).use { out ->
                     val buf = ByteArray(16 * 1024)

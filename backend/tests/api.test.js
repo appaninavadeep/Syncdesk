@@ -17,9 +17,14 @@ async function startTestServer() {
   };
 }
 
-test("GET /api/health returns ok", async () => {
+test("GET / and GET /api/health return running status", async () => {
   const { db, server, baseUrl } = await startTestServer();
   try {
+    const rootRes = await fetch(`${baseUrl}/`);
+    assert.equal(rootRes.status, 200);
+    const rootBody = await rootRes.json();
+    assert.equal(rootBody.status, "running");
+
     const res = await fetch(`${baseUrl}/api/health`);
     assert.equal(res.status, 200);
     const body = await res.json();
@@ -65,6 +70,15 @@ test("POST /api/contact validates and stores contact submissions in SQLite", asy
     const listBody = await listRes.json();
     assert.equal(listBody.count, 1);
     assert.equal(listBody.messages[0].email, "aarav@example.com");
+
+    const badJsonRes = await fetch(`${baseUrl}/api/contact`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{bad-json"
+    });
+    assert.equal(badJsonRes.status, 400);
+    const badJsonBody = await badJsonRes.json();
+    assert.equal(badJsonBody.error, "Invalid JSON payload.");
   } finally {
     server.close();
     db.close();

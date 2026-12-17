@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld("syncdesk", {
   pickAndShareFile: () => ipcRenderer.invoke("syncdesk:pick-and-share-file"),
   cancelTransfer: (transferId) => ipcRenderer.invoke("syncdesk:cancel-transfer", transferId),
   onPairingRequest: (cb) => subscribe("syncdesk:pairing-request", cb),
+  onPairingRejected: (cb) => subscribe("syncdesk:pairing-rejected", cb),
   onConnectionChanged: (cb) => subscribe("syncdesk:connection-changed", cb),
   onPrivateModeChanged: (cb) => subscribe("syncdesk:private-mode", cb),
   onMirrorStatus: (cb) => subscribe("syncdesk:mirror-status", cb),

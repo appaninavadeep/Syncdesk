@@ -41,6 +41,8 @@ class SyncWebSocketServer extends EventEmitter {
         for (const [reqId, pending] of this.pendingSockets.entries()) {
           if (pending.ws === ws) {
             this.pendingSockets.delete(reqId);
+            this.pairingManager.pendingRequests.delete(reqId);
+            this.emit("pairing-rejected", { requestId: reqId, reason: "Mobile disconnected." });
           }
         }
         if (this.activeClient && this.activeClient.ws === ws) {
@@ -148,6 +150,10 @@ class SyncWebSocketServer extends EventEmitter {
     }
 
     if (msg.type === "pair:request") {
+      if (!msg.deviceId || typeof msg.deviceId !== "string") {
+        this.sendJson(state.ws, { type: "error", error: "deviceId is required for pairing." });
+        return;
+      }
       const req = this.pairingManager.createPairingRequest({
         deviceId: msg.deviceId,
         deviceName: msg.deviceName,

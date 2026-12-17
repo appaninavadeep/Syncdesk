@@ -176,17 +176,23 @@ fun SyncDeskAppScreen(
                     onRefreshDesktop = {
                         val token = wsClient.getSavedToken(activeHost)
                         if (activeHost.isNotBlank() && token != null) {
+                            fileNotice = null
                             scope.launch {
                                 fileClient.fetchDesktopQueue(activeHost, activeFilePort, wsClient.deviceId, token)
                             }
+                        } else {
+                            fileNotice = "Pair and approve the laptop connection first."
                         }
                     },
                     onDownloadDesktopFile = { item ->
                         val token = wsClient.getSavedToken(activeHost)
                         if (activeHost.isNotBlank() && token != null) {
+                            fileNotice = null
                             scope.launch {
                                 fileClient.downloadFile(item, activeHost, activeFilePort, wsClient.deviceId, token)
                             }
+                        } else {
+                            fileNotice = "Pair and approve the laptop connection first."
                         }
                     },
                     onCancelTransfer = { fileClient.cancelTransfer(it) }

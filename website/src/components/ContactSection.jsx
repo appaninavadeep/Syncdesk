@@ -1,6 +1,13 @@
 import { useRef, useState } from "react";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+const API_URL =
+  import.meta.env.VITE_API_URL ||
+  (typeof window !== "undefined" &&
+  (window.location.port === "5173" || window.location.protocol === "https:")
+    ? ""
+    : typeof window !== "undefined" && window.location.hostname
+      ? `http://${window.location.hostname}:3001`
+      : "http://localhost:3001");
 
 const INITIAL_VALUES = {
   fullName: "",
@@ -141,7 +148,7 @@ export default function ContactSection() {
             onChange={handleChange}
             onBlur={handleBlur}
             aria-invalid={Boolean(touched.fullName && errors.fullName)}
-            aria-describedby={errors.fullName ? "fullName-error" : undefined}
+            aria-describedby={touched.fullName && errors.fullName ? "fullName-error" : undefined}
           />
           {touched.fullName && errors.fullName && (
             <span id="fullName-error" className="error-msg">
@@ -169,7 +176,7 @@ export default function ContactSection() {
             onChange={handleChange}
             onBlur={handleBlur}
             aria-invalid={Boolean(touched.email && errors.email)}
-            aria-describedby={errors.email ? "email-hint email-error" : "email-hint"}
+            aria-describedby={touched.email && errors.email ? "email-hint email-error" : "email-hint"}
           />
           {touched.email && errors.email && (
             <span id="email-error" className="error-msg">
@@ -190,7 +197,7 @@ export default function ContactSection() {
             onChange={handleChange}
             onBlur={handleBlur}
             aria-invalid={Boolean(touched.subject && errors.subject)}
-            aria-describedby={errors.subject ? "subject-error" : undefined}
+            aria-describedby={touched.subject && errors.subject ? "subject-error" : undefined}
           />
           {touched.subject && errors.subject && (
             <span id="subject-error" className="error-msg">
@@ -211,7 +218,7 @@ export default function ContactSection() {
             onChange={handleChange}
             onBlur={handleBlur}
             aria-invalid={Boolean(touched.message && errors.message)}
-            aria-describedby={errors.message ? "message-error" : undefined}
+            aria-describedby={touched.message && errors.message ? "message-error" : undefined}
           />
           {touched.message && errors.message && (
             <span id="message-error" className="error-msg">

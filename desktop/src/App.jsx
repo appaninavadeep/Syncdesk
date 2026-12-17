@@ -30,6 +30,10 @@ export default function App() {
 
     const unsubs = [
       window.syncdesk.onPairingRequest((req) => setPairingPrompt(req)),
+      window.syncdesk.onPairingRejected((info) => {
+        setPairingPrompt((cur) => (!cur || !info?.requestId || cur.requestId === info.requestId ? null : cur));
+        setStatusMessage("Pairing request cancelled or rejected on mobile.");
+      }),
       window.syncdesk.onConnectionChanged(() => refresh()),
       window.syncdesk.onPrivateModeChanged(() => refresh()),
       window.syncdesk.onMirrorStatus(() => refresh()),
@@ -100,17 +104,34 @@ export default function App() {
             {state.ports.filePort}
           </p>
           <div className="qr-box">
-            <img src={state.qr.dataUrl} alt="SyncDesk QR pairing code" />
+            <img src={state.qr.dataUrl} alt="SyncDesk Android App QR pairing code" />
             <div>
+              <p>
+                <strong>1. Android App Pairing QR</strong>
+              </p>
               <p>
                 <strong>Host IP:</strong> {state.qr.payload.host}
               </p>
               <p>
                 <strong>PIN:</strong> {state.qr.payload.pin}
               </p>
-              <p className="muted">Scan from the SyncDesk Android app if mDNS is blocked.</p>
+              <p className="muted">Scan inside the SyncDesk Android app (not a regular browser camera).</p>
             </div>
           </div>
+          {state.qr.webQrDataUrl && (
+            <div className="qr-box" style={{ marginTop: "1rem", paddingTop: "1rem", borderTop: "1px solid rgba(255,255,255,0.1)" }}>
+              <img src={state.qr.webQrDataUrl} alt="SyncDesk Mobile Web UI QR code" />
+              <div>
+                <p>
+                  <strong>2. Phone Browser UI Preview QR</strong>
+                </p>
+                <p>
+                  <code>{state.qr.webPreviewUrl}</code>
+                </p>
+                <p className="muted">Scan with your normal phone camera on the same Wi-Fi to inspect the web UI.</p>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* SyncDesk Private Mode */}

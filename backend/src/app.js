@@ -33,6 +33,14 @@ export function createApp(db, options = {}) {
     return next();
   }
 
+  app.get("/", (_req, res) => {
+    res.json({
+      service: "SyncDesk Backend API",
+      status: "running",
+      endpoints: ["/api/health", "/api/releases", "/api/contact"]
+    });
+  });
+
   app.get("/api/health", (_req, res) => {
     res.json({
       status: "ok",
@@ -71,6 +79,16 @@ export function createApp(db, options = {}) {
   app.get("/api/contact", (_req, res) => {
     const messages = listContactMessages(db, 25);
     res.json({ count: messages.length, messages });
+  });
+
+  app.use((err, _req, res, _next) => {
+    if (err?.type === "entity.parse.failed" || err instanceof SyntaxError) {
+      return res.status(400).json({ error: "Invalid JSON payload." });
+    }
+    if (err?.message?.includes("CORS")) {
+      return res.status(403).json({ error: err.message });
+    }
+    return res.status(500).json({ error: "Internal server error." });
   });
 
   return app;
