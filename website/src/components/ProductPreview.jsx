@@ -45,8 +45,16 @@ const TABS = [
   }
 ];
 
+const VIEW_MODES = [
+  { id: "preview", label: "3D Preview" },
+  { id: "laptop", label: "Laptop" },
+  { id: "mobile", label: "Mobile" },
+  { id: "performance", label: "Performance" }
+];
+
 export default function ProductPreview() {
   const [activeId, setActiveId] = useState("mirror");
+  const [viewMode, setViewMode] = useState("preview");
   const tabRefs = useRef([]);
   const current = TABS.find((tab) => tab.id === activeId) ?? TABS[0];
 
@@ -64,34 +72,50 @@ export default function ProductPreview() {
   };
 
   return (
-    <div>
-      <div className="tab-list" role="tablist" aria-label="SyncDesk product previews">
-        {TABS.map((tab, idx) => (
-          <button
-            key={tab.id}
-            ref={(el) => {
-              tabRefs.current[idx] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`tab-${tab.id}`}
-            tabIndex={activeId === tab.id ? 0 : -1}
-            aria-selected={activeId === tab.id}
-            aria-controls={`panel-${tab.id}`}
-            className="tab-btn"
-            onClick={() => setActiveId(tab.id)}
-            onKeyDown={(e) => handleTabKeyDown(e, idx)}
-          >
-            {tab.label}
-          </button>
-        ))}
+    <div className="studio-preview-wrap">
+      <div className="studio-toolbar">
+        <div className="tab-list" role="tablist" aria-label="SyncDesk product previews">
+          {TABS.map((tab, idx) => (
+            <button
+              key={tab.id}
+              ref={(el) => {
+                tabRefs.current[idx] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`tab-${tab.id}`}
+              tabIndex={activeId === tab.id ? 0 : -1}
+              aria-selected={activeId === tab.id}
+              aria-controls={`panel-${tab.id}`}
+              className="tab-btn"
+              onClick={() => setActiveId(tab.id)}
+              onKeyDown={(e) => handleTabKeyDown(e, idx)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="view-mode-bar" role="group" aria-label="Studio viewport switcher">
+          {VIEW_MODES.map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              aria-pressed={viewMode === mode.id}
+              className={`mode-chip ${viewMode === mode.id ? "is-active" : ""}`}
+              onClick={() => setViewMode(mode.id)}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div
         id={`panel-${current.id}`}
         role="tabpanel"
         aria-labelledby={`tab-${current.id}`}
-        className="preview-panel"
+        className={`preview-panel mode-${viewMode}`}
       >
         <div>
           <h3>{current.title}</h3>
@@ -103,15 +127,29 @@ export default function ProductPreview() {
           </ul>
         </div>
 
-        <div className="card">
-          <span className="tag">{current.previewHeader}</span>
-          <div className="mini-stats">
-            {current.previewItems.map((item) => (
-              <div className="mini-stat" key={item}>
-                {item}
+        <div className={`studio-frame studio-${viewMode}`}>
+          {viewMode === "performance" ? (
+            <div className="card perf-card">
+              <span className="tag">Architecture &amp; Performance</span>
+              <div className="mini-stats">
+                <div className="mini-stat">Local Wi-Fi / USB Transport (Zero Cloud Hop)</div>
+                <div className="mini-stat">60 FPS Hardware-Accelerated CSS 3D &amp; Canvas</div>
+                <div className="mini-stat">Reduced-Motion Accessible Fallback Included</div>
+                <div className="mini-stat">scrcpy Target Latency: 35–70 ms (USB/5 GHz Wi-Fi)</div>
               </div>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div className="device-frame-inner">
+              <span className="tag">{current.previewHeader} &bull; {viewMode.toUpperCase()}</span>
+              <div className="mini-stats">
+                {current.previewItems.map((item) => (
+                  <div className="mini-stat" key={item}>
+                    {item}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

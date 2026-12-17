@@ -1,5 +1,5 @@
 import Navbar from "./components/Navbar";
-import HeroMockup from "./components/HeroMockup";
+import Hero3DStage from "./components/Hero3DStage";
 import ProductPreview from "./components/ProductPreview";
 import FaqAccordion from "./components/FaqAccordion";
 import ContactSection from "./components/ContactSection";
@@ -43,7 +43,7 @@ export default function App() {
               </div>
             </div>
 
-            <HeroMockup />
+            <Hero3DStage />
           </div>
         </section>
 
