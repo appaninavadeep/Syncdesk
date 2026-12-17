@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import jsQR from "jsqr";
 
 function getOrCreateDeviceId() {
   try {
@@ -58,6 +59,8 @@ export default function MobileAppView({ onExitMobile }) {
   const wsRef = useRef(null);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const scanCanvasRef = useRef(null);
+  const photoInputRef = useRef(null);
   const lastTouchRef = useRef(null);
   const activeUploadRef = useRef(null);
   const connectTimerRef = useRef(null);
@@ -322,12 +325,48 @@ export default function MobileAppView({ onExitMobile }) {
     return false;
   };
 
+  const decodeSourceWithJsQr = (source, srcW, srcH) => {
+    if (!srcW || !srcH) return null;
+    if (!scanCanvasRef.current) {
+      scanCanvasRef.current = document.createElement("canvas");
+    }
+    const canvas = scanCanvasRef.current;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return null;
+
+    // Try full image (downscaled to max 1024px) and a 65% center crop for angled/distant phone shots
+    const attempts = [
+      { sx: 0, sy: 0, sw: srcW, sh: srcH },
+      {
+        sx: Math.round(srcW * 0.175),
+        sy: Math.round(srcH * 0.175),
+        sw: Math.round(srcW * 0.65),
+        sh: Math.round(srcH * 0.65)
+      }
+    ];
+
+    for (const crop of attempts) {
+      const scale = Math.min(1, 1024 / Math.max(crop.sw, crop.sh));
+      const dstW = Math.max(1, Math.round(crop.sw * scale));
+      const dstH = Math.max(1, Math.round(crop.sh * scale));
+      canvas.width = dstW;
+      canvas.height = dstH;
+      ctx.drawImage(source, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, dstW, dstH);
+      const imageData = ctx.getImageData(0, 0, dstW, dstH);
+      const decoded = jsQR(imageData.data, dstW, dstH, { inversionAttempts: "attemptBoth" });
+      if (decoded?.data) return decoded.data;
+    }
+    return null;
+  };
+
   const startLiveScanner = async () => {
     setScannerNote("");
     if (!navigator.mediaDevices?.getUserMedia) {
+      // Chrome blocks live getUserMedia on plain http://<LAN-IP>; open native camera photo capture directly
       setScannerNote(
-        "Live camera stream requires localhost or HTTPS. Use 'Capture QR Photo' or Manual Connect below."
+        "Live camera stream is restricted on HTTP Wi-Fi — opening your phone camera to snap the QR instead..."
       );
+      photoInputRef.current?.click();
       return;
     }
 
@@ -343,50 +382,79 @@ export default function MobileAppView({ onExitMobile }) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
         }
-        if ("BarcodeDetector" in window) {
-          const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
-          const scanLoop = async () => {
-            if (!streamRef.current || !videoRef.current) return;
-            try {
-              const codes = await detector.detect(videoRef.current);
-              if (codes.length > 0 && codes[0].rawValue) {
-                if (handleQrPayload(codes[0].rawValue)) return;
+        const detector =
+          "BarcodeDetector" in window
+            ? new window.BarcodeDetector({ formats: ["qr_code"] })
+            : null;
+
+        const scanLoop = async () => {
+          if (!streamRef.current || !videoRef.current) return;
+          try {
+            const vid = videoRef.current;
+            if (vid.readyState >= 2 && vid.videoWidth > 0) {
+              const jsQrText = decodeSourceWithJsQr(vid, vid.videoWidth, vid.videoHeight);
+              if (jsQrText && handleQrPayload(jsQrText)) return;
+              if (detector) {
+                const codes = await detector.detect(vid);
+                if (codes.length > 0 && codes[0].rawValue && handleQrPayload(codes[0].rawValue)) {
+                  return;
+                }
               }
-            } catch {
-              // Keep scanning
             }
-            if (streamRef.current) window.requestAnimationFrame(scanLoop);
-          };
-          window.requestAnimationFrame(scanLoop);
-        } else {
-          setScannerNote("BarcodeDetector unavailable in this browser. Use Manual IP connect below.");
-        }
+          } catch {
+            // Keep scanning
+          }
+          if (streamRef.current) window.requestAnimationFrame(scanLoop);
+        };
+        window.requestAnimationFrame(scanLoop);
       }, 80);
     } catch {
-      setScannerNote(
-        "Camera permission blocked on HTTP Wi-Fi. Use 'Capture QR Photo' or Manual IP connect below."
-      );
+      setScannerNote("Live camera permission blocked — opening native camera photo capture instead...");
+      photoInputRef.current?.click();
     }
   };
 
   const handleCaptureQrPhoto = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    if (!("BarcodeDetector" in window)) {
-      setScannerNote("QR photo decode requires Chrome on Android; use Manual IP connect below.");
-      return;
-    }
+    setScannerNote("Decoding QR from photo...");
+
     try {
-      const bitmap = await createImageBitmap(file);
-      const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
-      const codes = await detector.detect(bitmap);
-      if (codes.length > 0 && codes[0].rawValue) {
-        handleQrPayload(codes[0].rawValue);
+      let decoded = null;
+      if (typeof createImageBitmap === "function") {
+        const bitmap = await createImageBitmap(file);
+        decoded = decodeSourceWithJsQr(bitmap, bitmap.width, bitmap.height);
+        if (!decoded && "BarcodeDetector" in window) {
+          const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+          const codes = await detector.detect(bitmap);
+          decoded = codes[0]?.rawValue || null;
+        }
+        bitmap.close?.();
       } else {
-        setScannerNote("No SyncDesk QR found in photo. Try closer framing or Manual IP.");
+        const imgUrl = URL.createObjectURL(file);
+        try {
+          const img = await new Promise((resolve, reject) => {
+            const el = new Image();
+            el.onload = () => resolve(el);
+            el.onerror = reject;
+            el.src = imgUrl;
+          });
+          decoded = decodeSourceWithJsQr(img, img.naturalWidth, img.naturalHeight);
+        } finally {
+          URL.revokeObjectURL(imgUrl);
+        }
+      }
+
+      if (decoded) {
+        handleQrPayload(decoded);
+      } else {
+        setScannerNote(
+          "No SyncDesk QR detected in that photo. Move closer so the black-and-white QR fills the frame, or tap Connect to Laptop directly."
+        );
       }
     } catch {
-      setScannerNote("Could not decode QR photo.");
+      setScannerNote("Could not decode QR photo. Try closer framing or Connect to Laptop directly.");
     }
   };
 
@@ -581,6 +649,7 @@ export default function MobileAppView({ onExitMobile }) {
             <label className="btn btn-secondary" style={{ cursor: "pointer" }}>
               Capture QR Photo
               <input
+                ref={photoInputRef}
                 type="file"
                 accept="image/*"
                 capture="environment"
