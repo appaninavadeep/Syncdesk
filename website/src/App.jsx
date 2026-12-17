@@ -8,7 +8,34 @@ import ContactSection from "./components/ContactSection";
 import AnimatedFooter from "./components/AnimatedFooter";
 import { BENEFITS, FEATURES, STEPS } from "./data/siteContent";
 
+const DEFAULT_RELEASES = [
+  {
+    platform: "windows",
+    version: "1.0.0-dev",
+    format: "Electron Source / Setup",
+    status: "available-in-repo",
+    download_url: "https://github.com/appaninavadeep/Syncdesk"
+  },
+  {
+    platform: "android",
+    version: "1.0.0-dev",
+    format: "Kotlin Compose Project",
+    status: "available-in-repo",
+    download_url: "https://github.com/appaninavadeep/Syncdesk"
+  }
+];
+
+const RELEASES_API =
+  import.meta.env.VITE_API_URL ||
+  (typeof window !== "undefined" &&
+  (window.location.port === "5173" || window.location.protocol === "https:")
+    ? ""
+    : typeof window !== "undefined" && window.location.hostname
+      ? `http://${window.location.hostname}:3001`
+      : "http://localhost:3001");
+
 export default function App() {
+  const [releases, setReleases] = useState(DEFAULT_RELEASES);
   const [theme, setTheme] = useState(() => {
     try {
       const saved = window.localStorage.getItem("syncdesk-theme");
@@ -17,6 +44,19 @@ export default function App() {
       return "default";
     }
   });
+
+  useEffect(() => {
+    fetch(`${RELEASES_API}/api/releases`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (payload && Array.isArray(payload.platforms) && payload.platforms.length > 0) {
+          setReleases(payload.platforms);
+        }
+      })
+      .catch(() => {
+        // Keep repository fallback links when offline
+      });
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -221,6 +261,24 @@ export default function App() {
                 <li>Android Companion App (Kotlin)</li>
                 <li>Zero cloud account required</li>
               </ul>
+              <div className="cta-row" style={{ marginTop: "1.25rem" }}>
+                {releases.map((rel) => {
+                  const label =
+                    rel.platform === "windows" ? "Get Windows App" : "Get Android App";
+                  return (
+                    <a
+                      key={rel.platform}
+                      href={rel.download_url || "https://github.com/appaninavadeep/Syncdesk"}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={`btn ${rel.platform === "windows" ? "btn-primary" : "btn-secondary"}`}
+                      title={`${rel.format} (${rel.version})`}
+                    >
+                      {label}
+                    </a>
+                  );
+                })}
+              </div>
             </article>
 
             <article className="card">
