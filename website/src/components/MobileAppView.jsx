@@ -88,6 +88,7 @@ export default function MobileAppView({ onExitMobile }) {
   const connectTimerRef = useRef(null);
   const reconnectTimerRef = useRef(null);
   const reconnectAttemptRef = useRef(0);
+  const isConnectingRef = useRef(false);
   const manualDisconnectRef = useRef(false);
   const deviceIdRef = useRef(getOrCreateDeviceId());
 
@@ -131,7 +132,13 @@ export default function MobileAppView({ onExitMobile }) {
       wsRef.current.send(JSON.stringify(obj));
       return true;
     }
-    if (!manualDisconnectRef.current && !connecting && host && getSavedToken(host) && !isHttps) {
+    if (
+      !manualDisconnectRef.current &&
+      !isConnectingRef.current &&
+      host &&
+      getSavedToken(host) &&
+      !isHttps
+    ) {
       connectToLaptop(host, wsPort, filePort, true);
     }
     return false;
@@ -146,6 +153,7 @@ export default function MobileAppView({ onExitMobile }) {
   };
 
   useEffect(() => {
+    manualDisconnectRef.current = false;
     if (paramAuto && paramHost && !isHttps) {
       connectToLaptop(paramHost, paramWs || "4545", paramFile || "4546");
     }
@@ -195,6 +203,7 @@ export default function MobileAppView({ onExitMobile }) {
 
   const openSocketCandidate = (urls, idx, cleanHost, targetWsPort, targetFilePort, silentReconnect) => {
     if (idx >= urls.length) {
+      isConnectingRef.current = false;
       setConnecting(false);
       setConnected(false);
       if (!manualDisconnectRef.current && getSavedToken(cleanHost)) {
@@ -224,6 +233,7 @@ export default function MobileAppView({ onExitMobile }) {
     ws.onopen = () => {
       if (wsRef.current !== ws) return;
       opened = true;
+      isConnectingRef.current = false;
       reconnectAttemptRef.current = 0;
       if (connectTimerRef.current) window.clearTimeout(connectTimerRef.current);
       if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
@@ -290,10 +300,11 @@ export default function MobileAppView({ onExitMobile }) {
         sendJson({ type: "ping", ts: Date.now() });
         if (!silentReconnect) setTab("remote");
       } else if (msg.type === "auth:failed") {
-        manualDisconnectRef.current = true;
         clearToken(cleanHost);
         setConnected(false);
-        setStatusText("Saved pairing expired or revoked — tap Connect again to re-pair.");
+        // Re-initiate clean two-way pairing instead of stranding mobile with an error
+        setStatusText("Saved pairing reset — requesting fresh approval...");
+        connectToLaptop(cleanHost, targetWsPort, targetFilePort, false);
       } else if (msg.type === "private:state" && msg.privateMode) {
         setPrivateMode(msg.privateMode);
       } else if (msg.type === "files:queue" && Array.isArray(msg.files)) {
@@ -317,6 +328,7 @@ export default function MobileAppView({ onExitMobile }) {
       if (!opened) {
         openSocketCandidate(urls, idx + 1, cleanHost, targetWsPort, targetFilePort, silentReconnect);
       } else {
+        isConnectingRef.current = false;
         setConnected(false);
         setConnecting(false);
         if (!manualDisconnectRef.current && getSavedToken(cleanHost)) {
@@ -363,6 +375,7 @@ export default function MobileAppView({ onExitMobile }) {
       wsRef.current = null;
       prev.close();
     }
+    isConnectingRef.current = true;
     setHost(cleanHost);
     setWsPort(String(targetWsPort));
     setFilePort(String(targetFilePort));
@@ -666,6 +679,10 @@ export default function MobileAppView({ onExitMobile }) {
           "x-syncdesk-token": token
         }
       });
+      if (res.status === 401) {
+        clearToken(host);
+        return;
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setDesktopFiles(data.files || []);

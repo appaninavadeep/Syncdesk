@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState } from "react";
 import Navbar from "./components/Navbar";
 import CursorEffects from "./components/CursorEffects";
 import Hero3DStage from "./components/Hero3DStage";
@@ -34,6 +34,40 @@ const RELEASES_API =
     : typeof window !== "undefined" && window.location.hostname
       ? `http://${window.location.hostname}:3001`
       : "http://localhost:3001");
+
+class MobileErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <main className="mobile-app-shell container">
+          <section className="card" style={{ display: "grid", gap: "0.75rem" }}>
+            <p className="eyebrow">SYNCDESK MOBILE DIAGNOSTIC</p>
+            <h2>Recovered from a mobile view error</h2>
+            <p className="muted">{this.state.error.message || "Unexpected rendering error"}</p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                this.setState({ error: null });
+                window.location.reload();
+              }}
+            >
+              Reload Mobile Companion
+            </button>
+          </section>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function App() {
   const [releases, setReleases] = useState(DEFAULT_RELEASES);
@@ -104,7 +138,9 @@ export default function App() {
       <>
         <CursorEffects />
         <Navbar theme={theme} onChangeTheme={setTheme} onNavigate={closeMobileInterface} />
-        <MobileAppView onExitMobile={() => closeMobileInterface("/")} />
+        <MobileErrorBoundary>
+          <MobileAppView onExitMobile={() => closeMobileInterface("/")} />
+        </MobileErrorBoundary>
       </>
     );
   }

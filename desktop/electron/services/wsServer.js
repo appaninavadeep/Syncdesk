@@ -26,9 +26,9 @@ class SyncWebSocketServer extends EventEmitter {
     });
 
     this.wss.on("connection", (ws, req) => {
-      ws.isAlive = true;
+      ws.missedPings = 0;
       ws.on("pong", () => {
-        ws.isAlive = true;
+        ws.missedPings = 0;
       });
       const state = {
         ws,
@@ -39,7 +39,7 @@ class SyncWebSocketServer extends EventEmitter {
       };
 
       ws.on("message", (raw) => {
-        ws.isAlive = true;
+        ws.missedPings = 0;
         this.handleMessage(state, raw);
       });
 
@@ -61,18 +61,18 @@ class SyncWebSocketServer extends EventEmitter {
     this.heartbeatTimer = setInterval(() => {
       if (!this.wss) return;
       for (const client of this.wss.clients) {
-        if (client.isAlive === false) {
+        client.missedPings = (client.missedPings || 0) + 1;
+        if (client.missedPings >= 4) {
           client.terminate();
           continue;
         }
-        client.isAlive = false;
         try {
           client.ping();
         } catch {
           // Ignore closed sockets
         }
       }
-    }, 15000);
+    }, 25000);
 
     return this.port;
   }
