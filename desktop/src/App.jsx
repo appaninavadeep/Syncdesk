@@ -485,11 +485,29 @@ export default function App() {
         </section>
 
         {/* Two-Way File Sharing */}
-        <section className="card">
-          <h2>4. Two-Way File Sharing</h2>
+        <section
+          className="card"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={async (e) => {
+            e.preventDefault();
+            const paths = [...(e.dataTransfer?.files || [])]
+              .map((f) => f.path)
+              .filter(Boolean);
+            if (paths.length > 0) {
+              const added = await window.syncdesk.shareFilePaths(paths);
+              if (added?.length) {
+                setFileMessage(
+                  `Sent ${added.length} file(s) to Phone Inbox — tap Save on your phone Files tab.`
+                );
+                refresh();
+              }
+            }
+          }}
+        >
+          <h2>4. Two-Way File Transfer &amp; Receiver</h2>
           <p className="muted">
-            Queue files for your phone or monitor incoming transfers (Saved to{" "}
-            <code>{state.downloadDir || "Downloads/SyncDesk"}</code>).
+            Drag &amp; drop files here or pick files to send. Files received from your phone save to{" "}
+            <code>{state.downloadDir || "Downloads/SyncDesk"}</code>.
           </p>
           <div className="row" style={{ marginTop: "0.75rem" }}>
             <button
@@ -497,14 +515,15 @@ export default function App() {
               className="btn btn-primary"
               onClick={async () => {
                 const queued = await window.syncdesk.pickAndShareFile();
-                if (queued) {
+                if (Array.isArray(queued) && queued.length > 0) {
                   setFileMessage(
-                    `Queued "${queued.fileName}". Tap "Check Laptop Queue" on your phone Files tab to download.`
+                    `Ready on phone: ${queued.map((q) => q.fileName).join(", ")}`
                   );
+                  refresh();
                 }
               }}
             >
-              Send File to Phone
+              Send Files to Phone
             </button>
             <button
               type="button"
@@ -520,20 +539,42 @@ export default function App() {
             </p>
           )}
 
+          {state.outgoingFiles.length > 0 && (
+            <p className="muted" style={{ marginTop: "0.75rem", fontSize: "0.8rem" }}>
+              <strong>Sent to Phone (Available on Mobile):</strong>
+            </p>
+          )}
           {state.outgoingFiles.map((file) => (
             <div className="list-item" key={file.id}>
               <span>
-                Out: <strong>{file.fileName}</strong> ({formatBytes(file.size)})
+                &#128228; <strong>{file.fileName}</strong> ({formatBytes(file.size)})
               </span>
+              <button
+                type="button"
+                className="btn"
+                onClick={async () => {
+                  await window.syncdesk.removeOutgoingFile(file.id);
+                  refresh();
+                }}
+              >
+                Remove
+              </button>
             </div>
           ))}
 
+          {state.transfers.length > 0 && (
+            <p className="muted" style={{ marginTop: "0.75rem", fontSize: "0.8rem" }}>
+              <strong>Transfer History &amp; Received Files:</strong>
+            </p>
+          )}
           {state.transfers.map((tr) => {
             const pct = tr.totalBytes ? Math.round((tr.transferredBytes / tr.totalBytes) * 100) : 0;
             return (
               <div className="list-item" key={tr.id}>
                 <span>
-                  {tr.fileName} ({formatBytes(tr.transferredBytes)} / {formatBytes(tr.totalBytes)}) —{" "}
+                  {tr.direction === "mobile-to-laptop" ? "📥 " : "📤 "}
+                  <strong>{tr.fileName}</strong> ({formatBytes(tr.transferredBytes)} /{" "}
+                  {formatBytes(tr.totalBytes)}) —{" "}
                   <strong>{tr.status === "in_progress" ? `${pct}%` : tr.status}</strong>
                 </span>
                 {tr.status === "in_progress" && (
@@ -543,6 +584,15 @@ export default function App() {
                     onClick={() => window.syncdesk.cancelTransfer(tr.id)}
                   >
                     Cancel
+                  </button>
+                )}
+                {tr.status === "completed" && tr.savedPath && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => window.syncdesk.openFilePath(tr.savedPath)}
+                  >
+                    Open File
                   </button>
                 )}
               </div>

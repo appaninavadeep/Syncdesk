@@ -8,7 +8,8 @@ const { SyncDesktopEngine } = require("../electron/services/syncEngine");
 const {
   buildMouseInputBuffer,
   buildKeyInputBuffer,
-  INPUT_STRUCT_SIZE_X64
+  INPUT_STRUCT_SIZE_X64,
+  VK_MAP
 } = require("../electron/services/remoteInput");
 const { ScrcpyManager } = require("../electron/services/scrcpyManager");
 const { sanitizeFileName } = require("../electron/services/fileTransfer");
@@ -152,6 +153,9 @@ test("Two-way pairing, Private Mode gating, remote input dispatch, and file uplo
     const transfers = engine.fileTransfer.listTransfers();
     const dlRecord = transfers.find((t) => t.direction === "laptop-to-mobile");
     assert.equal(dlRecord?.status, "completed");
+
+    assert.equal(engine.fileTransfer.removeOutgoingFile(queued.id), true);
+    assert.equal(engine.fileTransfer.listOutgoingFiles().length, 0);
   } finally {
     ws.close();
     await engine.stop();
@@ -165,6 +169,12 @@ test("Win32 SendInput structs, filename sanitization, and scrcpy args builder", 
   assert.equal(mouseBuf.length, INPUT_STRUCT_SIZE_X64);
   assert.equal(keyBuf.length, INPUT_STRUCT_SIZE_X64);
   assert.equal(sanitizeFileName("..\\..\\evil:file?.txt"), "evil_file_.txt");
+  assert.equal(VK_MAP.F1, 0x70);
+  assert.equal(VK_MAP.F12, 0x7b);
+  assert.equal(VK_MAP.CAPSLOCK, 0x14);
+  assert.equal(VK_MAP.PRINTSCREEN, 0x2c);
+  assert.equal(VK_MAP.HOME, 0x24);
+  assert.equal(VK_MAP.END, 0x23);
 
   const mgr = new ScrcpyManager();
   const args = mgr.buildArgs({

@@ -52,6 +52,14 @@ class FileTransferServer extends EventEmitter {
     return [...this.sharedQueue.values()].map(({ filePath, ...safe }) => safe);
   }
 
+  removeOutgoingFile(fileId) {
+    const removed = this.sharedQueue.delete(fileId);
+    if (removed) {
+      this.emit("queue-updated", this.listOutgoingFiles());
+    }
+    return removed;
+  }
+
   listTransfers() {
     return [...this.activeTransfers.values()].map(({ abortFn, ...safe }) => safe);
   }

@@ -140,11 +140,29 @@ app.whenReady().then(async () => {
 
   ipcMain.handle("syncdesk:pick-and-share-file", async () => {
     const res = await dialog.showOpenDialog(mainWindow, {
-      properties: ["openFile"],
-      title: "Select file to share with Android smartphone"
+      properties: ["openFile", "multiSelections"],
+      title: "Select files to share with Android smartphone"
     });
-    if (res.canceled || res.filePaths.length === 0) return null;
-    return engine.fileTransfer.queueOutgoingFile(res.filePaths[0]);
+    if (res.canceled || res.filePaths.length === 0) return [];
+    return res.filePaths.map((p) => engine.fileTransfer.queueOutgoingFile(p));
+  });
+
+  ipcMain.handle("syncdesk:share-file-paths", (_e, paths) => {
+    if (!Array.isArray(paths)) return [];
+    return paths
+      .filter((p) => typeof p === "string" && p.length > 0)
+      .map((p) => engine.fileTransfer.queueOutgoingFile(p));
+  });
+
+  ipcMain.handle("syncdesk:remove-outgoing-file", (_e, fileId) => {
+    return engine.fileTransfer.removeOutgoingFile(fileId);
+  });
+
+  ipcMain.handle("syncdesk:open-file", (_e, targetPath) => {
+    if (typeof targetPath === "string" && targetPath.length > 0) {
+      return shell.openPath(targetPath);
+    }
+    return "";
   });
 
   ipcMain.handle("syncdesk:cancel-transfer", (_e, transferId) => {

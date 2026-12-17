@@ -25,6 +25,9 @@ contextBridge.exposeInMainWorld("syncdesk", {
   connectAdbWireless: (hostPort) =>
     ipcRenderer.invoke("syncdesk:adb-connect", hostPort),
   pickAndShareFile: () => ipcRenderer.invoke("syncdesk:pick-and-share-file"),
+  shareFilePaths: (paths) => ipcRenderer.invoke("syncdesk:share-file-paths", paths),
+  removeOutgoingFile: (fileId) => ipcRenderer.invoke("syncdesk:remove-outgoing-file", fileId),
+  openFilePath: (filePath) => ipcRenderer.invoke("syncdesk:open-file", filePath),
   openDownloadsFolder: () => ipcRenderer.invoke("syncdesk:open-downloads"),
   cancelTransfer: (transferId) => ipcRenderer.invoke("syncdesk:cancel-transfer", transferId),
   onPairingRequest: (cb) => subscribe("syncdesk:pairing-request", cb),

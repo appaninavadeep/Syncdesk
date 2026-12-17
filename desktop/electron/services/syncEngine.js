@@ -47,7 +47,10 @@ class SyncDesktopEngine extends EventEmitter {
     });
     this.scrcpyManager.on("status", (st) => this.emit("mirror-status", st));
     this.fileTransfer.on("transfer-updated", (tr) => this.emit("transfer-updated", tr));
-    this.fileTransfer.on("queue-updated", (q) => this.emit("queue-updated", q));
+    this.fileTransfer.on("queue-updated", (q) => {
+      this.wsServer.broadcastJson({ type: "files:queue", files: q });
+      this.emit("queue-updated", q);
+    });
   }
 
   async start({ wsPort = 0, filePort = 0 } = {}) {

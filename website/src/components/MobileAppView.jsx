@@ -1,5 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
+import MobileKeyboard60 from "./MobileKeyboard60";
+
+function formatBytes(bytes) {
+  if (!bytes) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  const idx = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  return `${(bytes / 1024 ** idx).toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
+}
+
+function getFileIcon(name = "") {
+  const ext = name.split(".").pop()?.toLowerCase() || "";
+  if (["jpg", "jpeg", "png", "gif", "webp", "heic"].includes(ext)) return "🖼️";
+  if (["mp4", "mkv", "mov", "avi", "webm"].includes(ext)) return "🎬";
+  if (["mp3", "wav", "flac", "aac", "m4a"].includes(ext)) return "🎵";
+  if (["pdf", "doc", "docx", "txt", "xlsx", "pptx"].includes(ext)) return "📄";
+  if (["zip", "rar", "7z", "apk", "exe"].includes(ext)) return "📦";
+  return "📁";
+}
 
 function getOrCreateDeviceId() {
   try {
@@ -50,9 +68,11 @@ export default function MobileAppView({ onExitMobile }) {
     fileSharingEnabled: true,
     paused: false
   });
-  const [keyboardDraft, setKeyboardDraft] = useState("");
+  const [remoteView, setRemoteView] = useState("both"); // both | keyboard | touchpad
   const [transfers, setTransfers] = useState([]);
   const [desktopFiles, setDesktopFiles] = useState([]);
+  const [fileFilter, setFileFilter] = useState("all"); // all | media | docs
+  const [filesLoading, setFilesLoading] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannerNote, setScannerNote] = useState("");
 
@@ -62,7 +82,7 @@ export default function MobileAppView({ onExitMobile }) {
   const scanCanvasRef = useRef(null);
   const photoInputRef = useRef(null);
   const lastTouchRef = useRef(null);
-  const activeUploadRef = useRef(null);
+  const activeUploadsRef = useRef(new Map());
   const connectTimerRef = useRef(null);
   const deviceIdRef = useRef(getOrCreateDeviceId());
 
@@ -220,6 +240,8 @@ export default function MobileAppView({ onExitMobile }) {
         setStatusText("Saved pairing expired or revoked — tap Connect again to re-pair.");
       } else if (msg.type === "private:state" && msg.privateMode) {
         setPrivateMode(msg.privateMode);
+      } else if (msg.type === "files:queue" && Array.isArray(msg.files)) {
+        setDesktopFiles(msg.files);
       } else if (msg.type === "pong" && msg.ts) {
         setLatencyMs(Math.max(1, Date.now() - msg.ts));
       } else if (msg.type === "control:blocked") {
@@ -490,63 +512,74 @@ export default function MobileAppView({ onExitMobile }) {
     }
   };
 
-  const handleUploadFile = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const uploadFiles = (fileList) => {
+    const picked = [...(fileList || [])];
+    if (picked.length === 0) return;
     const token = getSavedToken(host);
     if (!token) {
       setStatusText("Pair and approve the laptop connection first.");
       return;
     }
 
-    const id = `${Date.now()}`;
-    setTransfers((prev) => [
-      { id, fileName: file.name, total: file.size, sent: 0, status: "in_progress" },
-      ...prev
-    ]);
+    for (const file of picked) {
+      const id = `${Date.now()}-${Math.random().toString(16).slice(2, 7)}`;
+      setTransfers((prev) => [
+        { id, fileName: file.name, total: file.size, sent: 0, status: "in_progress" },
+        ...prev
+      ]);
 
-    const xhr = new XMLHttpRequest();
-    activeUploadRef.current = { id, xhr };
-    xhr.open("POST", `${getFileBaseUrl()}/files/upload`);
-    xhr.setRequestHeader("x-syncdesk-device-id", deviceIdRef.current);
-    xhr.setRequestHeader("x-syncdesk-token", token);
-    xhr.setRequestHeader("x-file-name", file.name);
+      const xhr = new XMLHttpRequest();
+      activeUploadsRef.current.set(id, xhr);
+      xhr.open("POST", `${getFileBaseUrl()}/files/upload`);
+      xhr.setRequestHeader("x-syncdesk-device-id", deviceIdRef.current);
+      xhr.setRequestHeader("x-syncdesk-token", token);
+      xhr.setRequestHeader("x-file-name", file.name);
 
-    xhr.upload.onprogress = (ev) => {
-      if (ev.lengthComputable) {
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          setTransfers((prev) =>
+            prev.map((t) => (t.id === id ? { ...t, sent: ev.loaded, total: ev.total } : t))
+          );
+        }
+      };
+
+      xhr.onload = () => {
+        const ok = xhr.status >= 200 && xhr.status < 300;
         setTransfers((prev) =>
-          prev.map((t) => (t.id === id ? { ...t, sent: ev.loaded, total: ev.total } : t))
+          prev.map((t) =>
+            t.id === id
+              ? { ...t, sent: ok ? t.total : t.sent, status: ok ? "completed" : "failed" }
+              : t
+          )
         );
-      }
-    };
+        activeUploadsRef.current.delete(id);
+      };
 
-    xhr.onload = () => {
-      const ok = xhr.status >= 200 && xhr.status < 300;
-      setTransfers((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, status: ok ? "completed" : "failed" } : t))
-      );
-      activeUploadRef.current = null;
-    };
+      xhr.onerror = () => {
+        setTransfers((prev) => prev.map((t) => (t.id === id ? { ...t, status: "failed" } : t)));
+        activeUploadsRef.current.delete(id);
+      };
 
-    xhr.onerror = () => {
-      setTransfers((prev) => prev.map((t) => (t.id === id ? { ...t, status: "failed" } : t)));
-      activeUploadRef.current = null;
-    };
+      xhr.onabort = () => {
+        setTransfers((prev) => prev.map((t) => (t.id === id ? { ...t, status: "cancelled" } : t)));
+        activeUploadsRef.current.delete(id);
+      };
 
-    xhr.onabort = () => {
-      setTransfers((prev) => prev.map((t) => (t.id === id ? { ...t, status: "cancelled" } : t)));
-      activeUploadRef.current = null;
-    };
+      xhr.send(file);
+    }
+  };
 
-    xhr.send(file);
+  const handleUploadFile = (e) => {
+    uploadFiles(e.target.files);
+    e.target.value = "";
   };
 
   const refreshDesktopQueue = async () => {
     const token = getSavedToken(host);
     if (!token) {
-      setStatusText("Connect and pair first to fetch laptop files.");
       return;
     }
+    setFilesLoading(true);
     try {
       const res = await fetch(`${getFileBaseUrl()}/files/list`, {
         headers: {
@@ -559,8 +592,18 @@ export default function MobileAppView({ onExitMobile }) {
       setDesktopFiles(data.files || []);
     } catch (err) {
       setStatusText(`Could not list laptop files: ${err.message}`);
+    } finally {
+      setFilesLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!connected || tab !== "files") return undefined;
+    refreshDesktopQueue();
+    const id = window.setInterval(refreshDesktopQueue, 4000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connected, tab]);
 
   const downloadLaptopFile = async (file) => {
     const token = getSavedToken(host);
@@ -739,205 +782,289 @@ export default function MobileAppView({ onExitMobile }) {
       )}
 
       {tab === "remote" && (
-        <section className="card" style={{ display: "grid", gap: "0.9rem" }}>
-          <h2>Wireless Touchpad &amp; Laptop Controller</h2>
-          <div
-            className="touchpad-surface"
-            onPointerDown={(e) => {
-              lastTouchRef.current = { x: e.clientX, y: e.clientY };
-            }}
-            onPointerMove={(e) => {
-              if (!lastTouchRef.current || e.buttons === 0 && e.pointerType === "mouse") return;
-              const dx = Math.round((e.clientX - lastTouchRef.current.x) * 1.5);
-              const dy = Math.round((e.clientY - lastTouchRef.current.y) * 1.5);
-              lastTouchRef.current = { x: e.clientX, y: e.clientY };
-              if (dx !== 0 || dy !== 0) {
-                sendJson({ type: "remote:mouse_move", dx, dy });
-              }
-            }}
-            onPointerUp={() => {
-              lastTouchRef.current = null;
-            }}
-          >
-            Slide finger here for Wireless Mouse / Touchpad
-          </div>
-
-          <div className="cta-row">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => sendJson({ type: "remote:mouse_click", button: "left" })}
-            >
-              Left Click
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => sendJson({ type: "remote:mouse_click", button: "right" })}
-            >
-              Right Click
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => sendJson({ type: "remote:scroll", deltaY: 2 })}
-            >
-              Scroll &uarr;
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => sendJson({ type: "remote:scroll", deltaY: -2 })}
-            >
-              Scroll &darr;
-            </button>
-          </div>
-
-          <div className="field">
-            <label htmlFor="m-kbd">Wireless Keyboard Input</label>
-            <div className="cta-row">
-              <input
-                id="m-kbd"
-                value={keyboardDraft}
-                onChange={(e) => setKeyboardDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && keyboardDraft) {
-                    e.preventDefault();
-                    sendJson({ type: "remote:text", text: keyboardDraft });
-                    setKeyboardDraft("");
-                  }
-                }}
-                placeholder="Type text to send to Windows..."
-              />
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  if (keyboardDraft) sendJson({ type: "remote:text", text: keyboardDraft });
-                  setKeyboardDraft("");
-                }}
-              >
-                Send
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => sendJson({ type: "remote:key", key: "BACKSPACE" })}
-              >
-                Backspace
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => sendJson({ type: "remote:key", key: "ENTER" })}
-              >
-                Enter
-              </button>
+        <section className="card" style={{ display: "grid", gap: "0.95rem" }}>
+          <div className="mobile-section-head">
+            <h2 style={{ margin: 0 }}>Wireless 60% Keyboard &amp; Touchpad</h2>
+            <div className="remote-view-switch" role="group" aria-label="Remote layout view">
+              {[
+                ["both", "All"],
+                ["keyboard", "Keyboard"],
+                ["touchpad", "Touchpad"]
+              ].map(([id, lbl]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`tab-btn btn-sm ${remoteView === id ? "is-active" : ""}`}
+                  aria-selected={remoteView === id}
+                  onClick={() => setRemoteView(id)}
+                >
+                  {lbl}
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="cta-row">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => sendJson({ type: "remote:key", key: "MEDIA_PREV" })}
-            >
-              Prev
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => sendJson({ type: "remote:key", key: "MEDIA_PLAY_PAUSE" })}
-            >
-              Play / Pause
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => sendJson({ type: "remote:key", key: "MEDIA_NEXT" })}
-            >
-              Next
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => sendJson({ type: "remote:key", key: "VOLUME_DOWN" })}
-            >
-              Vol -
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => sendJson({ type: "remote:key", key: "VOLUME_UP" })}
-            >
-              Vol +
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => sendJson({ type: "remote:shortcut", keys: ["ALT", "TAB"] })}
-            >
-              Alt + Tab
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => sendJson({ type: "remote:lock" })}
-            >
-              Lock Laptop
-            </button>
-          </div>
+          {(remoteView === "both" || remoteView === "keyboard") && (
+            <MobileKeyboard60 onSend={sendJson} />
+          )}
+
+          {(remoteView === "both" || remoteView === "touchpad") && (
+            <>
+              <div
+                className="touchpad-surface"
+                onPointerDown={(e) => {
+                  lastTouchRef.current = { x: e.clientX, y: e.clientY };
+                }}
+                onPointerMove={(e) => {
+                  if (!lastTouchRef.current || (e.buttons === 0 && e.pointerType === "mouse")) return;
+                  const dx = Math.round((e.clientX - lastTouchRef.current.x) * 1.5);
+                  const dy = Math.round((e.clientY - lastTouchRef.current.y) * 1.5);
+                  lastTouchRef.current = { x: e.clientX, y: e.clientY };
+                  if (dx !== 0 || dy !== 0) {
+                    sendJson({ type: "remote:mouse_move", dx, dy });
+                  }
+                }}
+                onPointerUp={() => {
+                  lastTouchRef.current = null;
+                }}
+              >
+                Slide finger here for Wireless Mouse / Touchpad
+              </div>
+
+              <div className="cta-row">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => sendJson({ type: "remote:mouse_click", button: "left" })}
+                >
+                  Left Click
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => sendJson({ type: "remote:mouse_click", button: "right" })}
+                >
+                  Right Click
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => sendJson({ type: "remote:scroll", deltaY: 2 })}
+                >
+                  Scroll &uarr;
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => sendJson({ type: "remote:scroll", deltaY: -2 })}
+                >
+                  Scroll &darr;
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => sendJson({ type: "remote:key", key: "VOLUME_DOWN" })}
+                >
+                  Vol -
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => sendJson({ type: "remote:key", key: "VOLUME_UP" })}
+                >
+                  Vol +
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => sendJson({ type: "remote:key", key: "MEDIA_PLAY_PAUSE" })}
+                >
+                  Play / Pause
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => sendJson({ type: "remote:lock" })}
+                >
+                  Lock PC
+                </button>
+              </div>
+            </>
+          )}
         </section>
       )}
 
       {tab === "files" && (
-        <section className="card" style={{ display: "grid", gap: "1rem" }}>
-          <h2>Two-Way Local File Sharing</h2>
-          <div className="cta-row">
-            <label className="btn btn-primary" style={{ cursor: "pointer" }}>
-              Send File to Laptop
-              <input type="file" hidden onChange={handleUploadFile} />
-            </label>
-            <button type="button" className="btn btn-secondary" onClick={refreshDesktopQueue}>
-              Check Laptop Queue
-            </button>
-          </div>
-
-          {desktopFiles.map((f) => (
-            <div key={f.id} className="mini-stat" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span>
-                {f.fileName} ({f.size} B)
+        <div className="files-stack">
+          {/* Sender Card: Mobile -> Windows Laptop */}
+          <section className="card files-panel">
+            <div className="mobile-section-head">
+              <div>
+                <p className="eyebrow" style={{ marginBottom: "0.2rem" }}>
+                  SEND TO WINDOWS LAPTOP
+                </p>
+                <h2 style={{ margin: 0 }}>Mobile &rarr; Laptop Sender</h2>
+              </div>
+              <span className="muted" style={{ fontSize: "0.82rem" }}>
+                Saved to <code>Downloads\SyncDesk</code>
               </span>
+            </div>
+
+            <label className="file-drop-zone">
+              <span className="file-drop-icon" aria-hidden="true">
+                &#128228;
+              </span>
+              <strong>Tap to Pick Files, Photos, Videos, or Docs</strong>
+              <span className="muted" style={{ fontSize: "0.84rem" }}>
+                Select 1 or multiple files at once for instant Wi-Fi transfer
+              </span>
+              <input type="file" multiple hidden onChange={handleUploadFile} />
+            </label>
+
+            <div className="cta-row">
+              <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
+                &#128444;&#65039; Photos &amp; Videos
+                <input type="file" accept="image/*,video/*" multiple hidden onChange={handleUploadFile} />
+              </label>
+              <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
+                &#128196; Documents &amp; APK
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,.txt,.xlsx,.pptx,.zip,.apk"
+                  multiple
+                  hidden
+                  onChange={handleUploadFile}
+                />
+              </label>
+              {transfers.some((t) => t.status !== "in_progress") && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() =>
+                    setTransfers((prev) => prev.filter((t) => t.status === "in_progress"))
+                  }
+                >
+                  Clear History
+                </button>
+              )}
+            </div>
+
+            {transfers.length > 0 && (
+              <div className="transfer-list">
+                {transfers.map((tr) => {
+                  const pct = tr.total ? Math.round((tr.sent / tr.total) * 100) : 0;
+                  return (
+                    <div key={tr.id} className="transfer-item">
+                      <div className="transfer-row-top">
+                        <span>
+                          {getFileIcon(tr.fileName)} <strong>{tr.fileName}</strong>{" "}
+                          <span className="muted">({formatBytes(tr.total)})</span>
+                        </span>
+                        <span className={`transfer-badge is-${tr.status}`}>
+                          {tr.status === "in_progress"
+                            ? `${pct}%`
+                            : tr.status === "completed"
+                              ? "Sent ✓"
+                              : tr.status}
+                        </span>
+                      </div>
+                      <div className="transfer-bar-track">
+                        <div className="transfer-bar-fill" style={{ width: `${pct}%` }} />
+                      </div>
+                      {tr.status === "in_progress" && activeUploadsRef.current.has(tr.id) && (
+                        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => activeUploadsRef.current.get(tr.id)?.abort()}
+                          >
+                            Cancel Transfer
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Receiver Card: Windows Laptop -> Mobile */}
+          <section className="card files-panel">
+            <div className="mobile-section-head">
+              <div>
+                <p className="eyebrow" style={{ marginBottom: "0.2rem" }}>
+                  RECEIVE FROM WINDOWS LAPTOP
+                </p>
+                <h2 style={{ margin: 0 }}>Phone Receiver Inbox ({desktopFiles.length})</h2>
+              </div>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => downloadLaptopFile(f)}
+                onClick={refreshDesktopQueue}
               >
-                Download
+                {filesLoading ? "Checking..." : "Refresh Inbox"}
               </button>
             </div>
-          ))}
 
-          {transfers.map((tr) => {
-            const pct = tr.total ? Math.round((tr.sent / tr.total) * 100) : 0;
-            return (
-              <div key={tr.id} className="mini-stat" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span>
-                  {tr.fileName} — {tr.status === "in_progress" ? `${pct}%` : tr.status}
-                </span>
-                {tr.status === "in_progress" && activeUploadRef.current?.id === tr.id && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => activeUploadRef.current?.xhr.abort()}
-                  >
-                    Cancel
-                  </button>
-                )}
+            <div className="cta-row">
+              {[
+                ["all", "All"],
+                ["media", "Photos & Video"],
+                ["docs", "Docs & Other"]
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`tab-btn btn-sm ${fileFilter === id ? "is-active" : ""}`}
+                  aria-selected={fileFilter === id}
+                  onClick={() => setFileFilter(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {desktopFiles.length === 0 ? (
+              <div className="inbox-empty">
+                <p className="muted" style={{ margin: 0 }}>
+                  No files queued from your Windows laptop yet. Click{" "}
+                  <strong>Send Files to Phone</strong> in SyncDesk Desktop (or drag &amp; drop a
+                  file there) — it appears here automatically.
+                </p>
               </div>
-            );
-          })}
-        </section>
+            ) : (
+              <div className="transfer-list">
+                {desktopFiles
+                  .filter((f) => {
+                    if (fileFilter === "all") return true;
+                    const ext = f.fileName.split(".").pop()?.toLowerCase() || "";
+                    const isMedia = ["jpg", "jpeg", "png", "gif", "webp", "mp4", "mkv", "mov"].includes(ext);
+                    return fileFilter === "media" ? isMedia : !isMedia;
+                  })
+                  .map((f) => (
+                    <div key={f.id} className="inbox-item">
+                      <div>
+                        <div>
+                          {getFileIcon(f.fileName)} <strong>{f.fileName}</strong>
+                        </div>
+                        <span className="muted" style={{ fontSize: "0.82rem" }}>
+                          {formatBytes(f.size)} &bull; Ready to save
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => downloadLaptopFile(f)}
+                      >
+                        Save File
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </section>
+        </div>
       )}
 
       {tab === "privacy" && (

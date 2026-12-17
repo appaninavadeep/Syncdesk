@@ -1547,6 +1547,287 @@ main p,
   box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
 }
 
+/* 60% Pudding-Keycap Cyan RGB Mechanical Keyboard & Easy File Transfer UI */
+.mobile-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.remote-view-switch {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.kb60-wrapper {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.kb60-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.kb60-mod-leds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.kb60-led {
+  padding: 0.25rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  background: #0a0e17;
+  color: #94a3b8;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.kb60-led.is-on {
+  background: rgba(0, 229, 255, 0.18);
+  color: #00f0ff;
+  border-color: #00e5ff;
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.45);
+}
+
+.kb60-quickbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.kb60-quickbar button {
+  flex: 1 1 auto;
+  min-width: 40px;
+  min-height: 34px;
+  padding: 0.25rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  background: #0c1220;
+  color: #7df9ff;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kb60-quickbar button:active {
+  transform: translateY(1px);
+  background: rgba(0, 229, 255, 0.22);
+}
+
+.kb60-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 2px 8px;
+}
+
+.kb60-chassis {
+  width: 100%;
+  min-width: 430px;
+  background: linear-gradient(180deg, #090d16, #04060b);
+  border: 1.5px solid #00e5ff;
+  border-radius: 16px;
+  padding: 10px;
+  display: grid;
+  gap: 6px;
+  box-shadow:
+    0 0 26px rgba(0, 229, 255, 0.38),
+    inset 0 0 18px rgba(0, 229, 255, 0.22);
+}
+
+.kb60-scroll.is-wide .kb60-chassis {
+  min-width: 680px;
+}
+
+.kb60-row {
+  display: flex;
+  gap: 5px;
+  width: 100%;
+}
+
+.kb60-key {
+  position: relative;
+  min-width: 0;
+  height: 44px;
+  padding: 2px 3px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 229, 255, 0.72);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: "Inter", system-ui, sans-serif;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform 0.08s ease, box-shadow 0.12s ease;
+}
+
+.kb60-key.is-alpha {
+  background: linear-gradient(180deg, #ffffff 0%, #eaf3fb 74%, #67e8f9 100%);
+  color: #0b1220;
+  box-shadow:
+    0 3px 0 rgba(0, 229, 255, 0.78),
+    0 4px 12px rgba(0, 229, 255, 0.28);
+}
+
+.kb60-key.is-mod {
+  background: linear-gradient(180deg, #171c28 0%, #0b0f18 76%, #024959 100%);
+  color: #45f3ff;
+  box-shadow:
+    0 3px 0 rgba(0, 212, 255, 0.72),
+    0 4px 12px rgba(0, 212, 255, 0.24);
+}
+
+.kb60-key:active {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 rgba(0, 229, 255, 0.9),
+    0 0 16px rgba(0, 240, 255, 0.7);
+}
+
+.kb60-key.is-armed {
+  border-color: #ffffff;
+  background: linear-gradient(180deg, #00e5ff, #0284c7);
+  color: #04101d;
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.85);
+}
+
+.kb60-key.is-fn-lit {
+  border-color: #38bdf8;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.6);
+}
+
+.kb60-main {
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.kb60-sub {
+  font-size: 0.52rem;
+  font-weight: 700;
+  line-height: 1;
+  margin-top: 1px;
+  color: #0284c7;
+  opacity: 0.9;
+}
+
+.kb60-key.is-mod .kb60-sub {
+  color: #67e8f9;
+}
+
+.kb60-phrase-input {
+  flex: 1 1 180px;
+  min-height: 40px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+/* Easy Mobile File Transfer & Receiver */
+.files-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.files-panel {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.file-drop-zone {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.35rem;
+  padding: 1.5rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1.5px dashed var(--accent-primary);
+  background: radial-gradient(circle at 50% 40%, rgba(var(--cursor-rgb), 0.14), var(--bg-primary));
+  cursor: pointer;
+}
+
+.file-drop-icon {
+  font-size: 1.8rem;
+}
+
+.transfer-list {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.transfer-item,
+.inbox-item {
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-primary);
+}
+
+.transfer-item {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.transfer-row-top,
+.inbox-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.transfer-bar-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--bg-tertiary);
+  overflow: hidden;
+}
+
+.transfer-bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #00e5ff, var(--accent-primary));
+  transition: width 0.15s ease;
+}
+
+.transfer-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.transfer-badge.is-completed {
+  color: var(--success-text);
+}
+
+.transfer-badge.is-failed,
+.transfer-badge.is-cancelled {
+  color: var(--error-text);
+}
+
+.inbox-empty {
+  padding: 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-subtle);
+  background: var(--bg-primary);
+}
+
 @media (pointer: coarse) {
   .cursor-fx-layer {
     display: none;

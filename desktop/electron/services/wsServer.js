@@ -141,6 +141,12 @@ class SyncWebSocketServer extends EventEmitter {
     }
   }
 
+  broadcastJson(payload) {
+    if (this.activeClient?.ws) {
+      this.sendJson(this.activeClient.ws, payload);
+    }
+  }
+
   handleMessage(state, raw) {
     let msg;
     try {
