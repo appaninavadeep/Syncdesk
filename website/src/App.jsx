@@ -1,18 +1,41 @@
+import { useEffect, useState } from "react";
 import Navbar from "./components/Navbar";
+import CursorEffects from "./components/CursorEffects";
 import Hero3DStage from "./components/Hero3DStage";
 import ProductPreview from "./components/ProductPreview";
 import FaqAccordion from "./components/FaqAccordion";
 import ContactSection from "./components/ContactSection";
-import { BENEFITS, FEATURES, NAV_LINKS, STEPS } from "./data/siteContent";
+import AnimatedFooter from "./components/AnimatedFooter";
+import { BENEFITS, FEATURES, STEPS } from "./data/siteContent";
 
 export default function App() {
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem("syncdesk-theme");
+      return saved === "black" || saved === "white" || saved === "default" ? saved : "default";
+    } catch {
+      return "default";
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      window.localStorage.setItem("syncdesk-theme", theme);
+    } catch {
+      // Ignore storage failures
+    }
+  }, [theme]);
+
   return (
     <>
+      <CursorEffects />
+
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
 
-      <Navbar />
+      <Navbar theme={theme} onChangeTheme={setTheme} />
 
       <main id="main-content" tabIndex={-1}>
         {/* 1. Hero Section */}
@@ -43,7 +66,7 @@ export default function App() {
               </div>
             </div>
 
-            <Hero3DStage />
+            <Hero3DStage theme={theme} />
           </div>
         </section>
 
@@ -244,23 +267,8 @@ export default function App() {
         </section>
       </main>
 
-      {/* 13. Footer */}
-      <footer className="footer">
-        <div className="container footer-grid">
-          <div>
-            <strong>SYNCDESK</strong>
-            <p className="muted">One Connection. Two Devices. Total Control.</p>
-          </div>
-          <ul className="footer-links">
-            {NAV_LINKS.map((item) => (
-              <li key={item.href}>
-                <a href={item.href}>{item.label}</a>
-              </li>
-            ))}
-          </ul>
-          <p className="muted">Local-first architecture &bull; Built step-by-step</p>
-        </div>
-      </footer>
+      {/* 13. Animated Agency Footer */}
+      <AnimatedFooter />
     </>
   );
 }

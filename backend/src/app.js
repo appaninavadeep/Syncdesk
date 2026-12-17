@@ -7,6 +7,7 @@ import { validateContactInput } from "./validation.js";
 export function createApp(db, options = {}) {
   const app = express();
   const allowedOrigin = options.allowedOrigin || "*";
+  const supabaseStore = options.supabaseStore || null;
   const rateLimitWindowMs = options.rateLimitWindowMs ?? 60_000;
   const maxRequestsPerWindow = options.maxRequestsPerWindow ?? 20;
   const hits = new Map();
@@ -37,6 +38,7 @@ export function createApp(db, options = {}) {
     res.json({
       service: "SyncDesk Backend API",
       status: "running",
+      database: supabaseStore ? "supabase+sqlite-cache" : "sqlite",
       endpoints: ["/api/health", "/api/releases", "/api/contact"]
     });
   });
@@ -45,14 +47,30 @@ export function createApp(db, options = {}) {
     res.json({
       status: "ok",
       service: "syncdesk-backend",
+      database: supabaseStore ? "supabase" : "sqlite",
       timestamp: new Date().toISOString()
     });
   });
 
-  app.get("/api/releases", (_req, res) => {
-    res.json({
+  app.get("/api/releases", async (_req, res) => {
+    if (supabaseStore) {
+      try {
+        const platforms = await supabaseStore.listReleases();
+        return res.json({
+          product: "SyncDesk",
+          version: platforms[0]?.version || "1.0.0-dev",
+          source: "supabase",
+          platforms
+        });
+      } catch {
+        // Fallback to local metadata if offline
+      }
+    }
+
+    return res.json({
       product: "SyncDesk",
       version: "1.0.0-dev",
+      source: "local",
       platforms: [
         { name: "Windows Desktop", format: "Electron Source / Setup", status: "available-in-repo" },
         { name: "Android App", format: "Kotlin Compose Project", status: "available-in-repo" }
@@ -60,18 +78,39 @@ export function createApp(db, options = {}) {
     });
   });
 
-  app.post("/api/contact", rateLimitContact, (req, res) => {
+  app.post("/api/contact", rateLimitContact, async (req, res) => {
     const check = validateContactInput(req.body);
     if (!check.valid) {
       return res.status(400).json({ error: check.error });
     }
 
-    const saved = insertContactMessage(db, check.data);
+    // Store locally in SQLite as backup/audit cache
+    const localSaved = insertContactMessage(db, check.data);
+
+    if (supabaseStore) {
+      try {
+        const remoteSaved = await supabaseStore.insertContact(check.data);
+        return res.status(201).json({
+          message: "Contact message saved to Supabase.",
+          data: {
+            id: localSaved.id,
+            createdAt: remoteSaved.createdAt,
+            storage: "supabase"
+          }
+        });
+      } catch (err) {
+        return res.status(502).json({
+          error: err.message || "Failed to save message to Supabase."
+        });
+      }
+    }
+
     return res.status(201).json({
       message: "Contact message received.",
       data: {
-        id: saved.id,
-        createdAt: saved.createdAt
+        id: localSaved.id,
+        createdAt: localSaved.createdAt,
+        storage: "sqlite"
       }
     });
   });

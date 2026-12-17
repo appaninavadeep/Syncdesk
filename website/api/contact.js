@@ -33,11 +33,14 @@ export default async function handler(req, res) {
   }
 
   const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
+  const supabaseKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+    process.env.SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseKey) {
     return res.status(503).json({
-      error: "Supabase is not configured yet. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel Environment Variables."
+      error: "Supabase is not configured yet. Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in Vercel Environment Variables."
     });
   }
 
@@ -48,7 +51,7 @@ export default async function handler(req, res) {
         "Content-Type": "application/json",
         apikey: supabaseKey,
         Authorization: `Bearer ${supabaseKey}`,
-        Prefer: "return=representation"
+        Prefer: "return=minimal"
       },
       body: JSON.stringify({
         full_name: fullName,
@@ -63,14 +66,10 @@ export default async function handler(req, res) {
       return res.status(502).json({ error: `Supabase error (${response.status}): ${errText}` });
     }
 
-    const rows = await response.json();
-    const saved = Array.isArray(rows) ? rows[0] : rows;
-
     return res.status(201).json({
-      message: "Contact message received.",
+      message: "Contact message saved to Supabase.",
       data: {
-        id: saved?.id ?? null,
-        createdAt: saved?.created_at ?? new Date().toISOString()
+        createdAt: new Date().toISOString()
       }
     });
   } catch (err) {

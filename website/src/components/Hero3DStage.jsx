@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 
-export default function Hero3DStage() {
+export default function Hero3DStage({ theme = "default" }) {
   const canvasRef = useRef(null);
   const stageRef = useRef(null);
   const pointerRef = useRef({ x: 0.5, y: 0.5, active: false });
+  const themeRef = useRef(theme);
   const [tilt, setTilt] = useState({ rx: 4, ry: -6 });
   const [privateMode, setPrivateMode] = useState(false);
+
+  useEffect(() => {
+    themeRef.current = theme;
+  }, [theme]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -38,7 +43,7 @@ export default function Hero3DStage() {
       const t = reducedMotion ? 0 : timeMs * 0.0014;
       ctx.clearRect(0, 0, width, height);
 
-      // Ambient studio horizon glow
+      const activeTheme = themeRef.current;
       const bgGlow = ctx.createRadialGradient(
         width * 0.5,
         height * 0.45,
@@ -47,9 +52,19 @@ export default function Hero3DStage() {
         height * 0.55,
         width * 0.72
       );
-      bgGlow.addColorStop(0, "rgba(83, 109, 255, 0.24)");
-      bgGlow.addColorStop(0.5, "rgba(155, 108, 255, 0.12)");
-      bgGlow.addColorStop(1, "rgba(8, 8, 8, 0)");
+      if (activeTheme === "white") {
+        bgGlow.addColorStop(0, "rgba(68, 93, 242, 0.14)");
+        bgGlow.addColorStop(0.5, "rgba(15, 23, 42, 0.05)");
+        bgGlow.addColorStop(1, "rgba(255, 255, 255, 0)");
+      } else if (activeTheme === "black") {
+        bgGlow.addColorStop(0, "rgba(255, 255, 255, 0.12)");
+        bgGlow.addColorStop(0.5, "rgba(160, 160, 160, 0.05)");
+        bgGlow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      } else {
+        bgGlow.addColorStop(0, "rgba(83, 109, 255, 0.24)");
+        bgGlow.addColorStop(0.5, "rgba(155, 108, 255, 0.12)");
+        bgGlow.addColorStop(1, "rgba(8, 8, 8, 0)");
+      }
       ctx.fillStyle = bgGlow;
       ctx.fillRect(0, 0, width, height);
 
@@ -58,14 +73,13 @@ export default function Hero3DStage() {
       const py = pointerRef.current.y;
 
       for (let r = 0; r < rows; r++) {
-        const zNorm = r / (rows - 1); // 0 = far, 1 = near
+        const zNorm = r / (rows - 1);
         const z = 420 - zNorm * 310;
 
         for (let c = 0; c < cols; c++) {
           const xNorm = c / (cols - 1) - 0.5;
           const worldX = xNorm * 780;
 
-          // Undulating 3D terrain dunes + cursor ripple swell
           const wave1 = Math.sin(c * 0.26 + t * 1.35) * Math.cos(r * 0.34 - t * 0.9);
           const wave2 = Math.sin((c + r) * 0.22 - t * 1.1) * 0.55;
 
@@ -91,8 +105,11 @@ export default function Hero3DStage() {
           const radius = Math.max(0.9, 2.7 * scale + (elevation > 12 ? 0.6 : 0));
           const alpha = Math.min(0.95, 0.18 + zNorm * 0.62 + Math.max(0, elevation) * 0.008);
 
-          // Shift dot color across electric blue -> purple -> warm highlight on crests
-          if (elevation > 22) {
+          if (activeTheme === "white") {
+            ctx.fillStyle = elevation > 22 ? `rgba(68, 93, 242, ${alpha})` : `rgba(17, 24, 39, ${alpha * 0.75})`;
+          } else if (activeTheme === "black") {
+            ctx.fillStyle = elevation > 22 ? `rgba(255, 255, 255, ${alpha})` : `rgba(163, 163, 163, ${alpha * 0.85})`;
+          } else if (elevation > 22) {
             ctx.fillStyle = `rgba(183, 194, 255, ${alpha})`;
           } else if (c % 2 === 0) {
             ctx.fillStyle = `rgba(83, 109, 255, ${alpha})`;
@@ -146,13 +163,11 @@ export default function Hero3DStage() {
     >
       <canvas ref={canvasRef} className="hero-3d-canvas" aria-hidden="true" />
 
-      {/* Giant layered 3D display typography matching reference aesthetic */}
       <div className="hero-3d-wordmark" aria-hidden="true">
         <span className="wordmark-left">SYNC</span>
         <span className="wordmark-right">DESK</span>
       </div>
 
-      {/* Floating 3D Laptop + Smartphone Connected Centerpiece */}
       <div
         className="hero-3d-rig"
         style={{
