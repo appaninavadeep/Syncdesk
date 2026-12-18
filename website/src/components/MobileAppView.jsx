@@ -84,6 +84,8 @@ export default function MobileAppView({ onExitMobile }) {
   const photoInputRef = useRef(null);
   const lastTouchRef = useRef(null);
   const touchAccumRef = useRef({ x: 0, y: 0 });
+  const activePointersRef = useRef(new Set());
+  const tapTrackRef = useRef(null);
   const activeUploadsRef = useRef(new Map());
   const connectTimerRef = useRef(null);
   const reconnectTimerRef = useRef(null);
@@ -995,11 +997,33 @@ export default function MobileAppView({ onExitMobile }) {
                   } catch {
                     // Ignore unsupported capture
                   }
-                  lastTouchRef.current = { x: e.clientX, y: e.clientY };
-                  touchAccumRef.current = { x: 0, y: 0 };
+                  activePointersRef.current.add(e.pointerId);
+                  if (activePointersRef.current.size === 1) {
+                    lastTouchRef.current = { x: e.clientX, y: e.clientY };
+                    touchAccumRef.current = { x: 0, y: 0 };
+                    tapTrackRef.current = {
+                      x: e.clientX,
+                      y: e.clientY,
+                      time: Date.now(),
+                      moved: false,
+                      maxPointers: 1
+                    };
+                  } else if (tapTrackRef.current) {
+                    tapTrackRef.current.maxPointers = Math.max(
+                      tapTrackRef.current.maxPointers,
+                      activePointersRef.current.size
+                    );
+                  }
                 }}
                 onPointerMove={(e) => {
                   if (!lastTouchRef.current || (e.buttons === 0 && e.pointerType === "mouse")) return;
+                  if (
+                    tapTrackRef.current &&
+                    Math.hypot(e.clientX - tapTrackRef.current.x, e.clientY - tapTrackRef.current.y) > 8
+                  ) {
+                    tapTrackRef.current.moved = true;
+                  }
+                  if (activePointersRef.current.size > 1) return;
                   touchAccumRef.current.x += (e.clientX - lastTouchRef.current.x) * cursorSpeed;
                   touchAccumRef.current.y += (e.clientY - lastTouchRef.current.y) * cursorSpeed;
                   lastTouchRef.current = { x: e.clientX, y: e.clientY };
@@ -1019,15 +1043,30 @@ export default function MobileAppView({ onExitMobile }) {
                   } catch {
                     // Ignore
                   }
-                  lastTouchRef.current = null;
-                  touchAccumRef.current = { x: 0, y: 0 };
+                  activePointersRef.current.delete(e.pointerId);
+                  if (activePointersRef.current.size === 0) {
+                    const tap = tapTrackRef.current;
+                    if (tap && !tap.moved && Date.now() - tap.time < 280) {
+                      sendJson({
+                        type: "remote:mouse_click",
+                        button: tap.maxPointers >= 2 ? "right" : "left"
+                      });
+                    }
+                    lastTouchRef.current = null;
+                    touchAccumRef.current = { x: 0, y: 0 };
+                    tapTrackRef.current = null;
+                  }
                 }}
-                onPointerCancel={() => {
-                  lastTouchRef.current = null;
-                  touchAccumRef.current = { x: 0, y: 0 };
+                onPointerCancel={(e) => {
+                  activePointersRef.current.delete(e.pointerId);
+                  if (activePointersRef.current.size === 0) {
+                    lastTouchRef.current = null;
+                    touchAccumRef.current = { x: 0, y: 0 };
+                    tapTrackRef.current = null;
+                  }
                 }}
               >
-                Slide finger here for Wireless Mouse / Touchpad ({cursorSpeed}x)
+                Slide to move &bull; Tap = Left Click &bull; 2-Finger Tap = Right Click ({cursorSpeed}x)
               </div>
 
               <div className="cta-row">
