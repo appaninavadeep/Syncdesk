@@ -4,7 +4,6 @@ import CursorEffects from "./components/CursorEffects";
 import Hero3DStage from "./components/Hero3DStage";
 import ProductPreview from "./components/ProductPreview";
 import FaqAccordion from "./components/FaqAccordion";
-import ContactSection from "./components/ContactSection";
 import AnimatedFooter from "./components/AnimatedFooter";
 import MoltenInkBackdrop from "./components/MoltenInkBackdrop";
 import MobileAppView from "./components/MobileAppView";
@@ -339,92 +338,57 @@ export default function App() {
           <ProductPreview />
         </section>
 
-        {/* 9. Pricing & Download */}
-        <section id="pricing" className="section container">
-          <div id="download" className="section-header">
-            <p className="eyebrow">PRICING &amp; DOWNLOAD</p>
-            <h2>Simple, Transparent Access</h2>
-          </div>
-          <div className="grid-2">
-            <article className="card">
-              <span className="tag">Available in Local Build</span>
-              <h3>SyncDesk Local Core</h3>
-              <p className="price-value">Free</p>
-              <p className="muted">
-                Complete local-network two-way control, mDNS + QR pairing, mobile mirroring,
-                Private Mode, and local file sharing.
-              </p>
-              <ul className="checklist">
-                <li>Windows Desktop App (Electron)</li>
-                <li>Android Companion App (Kotlin)</li>
-                <li>Zero cloud account required</li>
-              </ul>
-              <div className="cta-row" style={{ marginTop: "1.25rem" }}>
-                {releases.map((rel) => {
-                  const isWin = rel.platform === "windows";
-                  const label = isWin ? "Get Windows App" : "Get Android App";
-                  return (
-                    <button
-                      key={rel.platform}
-                      type="button"
-                      className={`btn ${isWin ? "btn-primary" : "btn-secondary"}`}
-                      onClick={() => setDownloadModal(rel)}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={openMobileInterface}
-                >
-                  Open Mobile App Now
-                </button>
-              </div>
-            </article>
-
-            <article className="card">
-              <span className="tag tag-soon">Coming Soon</span>
-              <h3>SyncDesk Pro Upgrades</h3>
-              <p className="price-value">Planned</p>
-              <p className="muted">
-                Future v2.0 roadmap features currently in planning—not yet active in v1.0.
-              </p>
-              <ul className="checklist">
-                <li>Clipboard &amp; permissioned notification sync (Coming Soon)</li>
-                <li>Multi-device switching &amp; connection history (Coming Soon)</li>
-                <li>Battery telemetry &amp; screen recording presets (Coming Soon)</li>
-              </ul>
-            </article>
-          </div>
-        </section>
-
-        {/* 10. Testimonials (Honest Early-Access Section) */}
-        <section id="testimonials" className="section container">
+        {/* 9. Download SyncDesk */}
+        <section id="download" className="section container">
           <div className="section-header">
-            <p className="eyebrow">EARLY ACCESS</p>
-            <h2>Community &amp; Beta Feedback</h2>
-            <p className="muted">
-              SyncDesk is currently in active early development. We do not publish fabricated
-              customer numbers or artificial reviews—real tester feedback will appear here as our
-              first Windows + Android beta builds ship.
-            </p>
+            <p className="eyebrow">DOWNLOAD SYNCDESK</p>
+            <h2>Get SyncDesk on Your Devices</h2>
           </div>
+          <article className="card">
+            <span className="tag">Available in Local Build</span>
+            <h3>SyncDesk Windows &amp; Mobile Companion</h3>
+            <p className="muted">
+              Complete local-network two-way control, mDNS + QR pairing, mobile mirroring,
+              Private Mode, and local file sharing.
+            </p>
+            <ul className="checklist">
+              <li>Windows Desktop App (Electron)</li>
+              <li>Android Companion App (Kotlin) &amp; Built-in Mobile Web App</li>
+              <li>Zero cloud account required</li>
+            </ul>
+            <div className="cta-row" style={{ marginTop: "1.25rem" }}>
+              {releases.map((rel) => {
+                const isWin = rel.platform === "windows";
+                const label = isWin ? "Get Windows App" : "Get Android App";
+                return (
+                  <button
+                    key={rel.platform}
+                    type="button"
+                    className={`btn ${isWin ? "btn-primary" : "btn-secondary"}`}
+                    onClick={() => setDownloadModal(rel)}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={openMobileInterface}
+              >
+                Open Mobile App Now
+              </button>
+            </div>
+          </article>
         </section>
 
-        {/* 11. FAQs */}
+        {/* 10. FAQs */}
         <section id="faqs" className="section container">
           <div className="section-header">
             <p className="eyebrow">FREQUENTLY ASKED QUESTIONS</p>
             <h2>Honest Technical Answers</h2>
           </div>
           <FaqAccordion />
-        </section>
-
-        {/* 12. Contact Us */}
-        <section id="contact" className="section container">
-          <ContactSection />
         </section>
       </main>
 

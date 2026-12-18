@@ -225,33 +225,6 @@ body {
   gap: 0.55rem;
 }
 
-.nav-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.42rem;
-  padding: 0.34rem 0.68rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  font-size: 0.76rem;
-  font-weight: 500;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.nav-status-pill:hover {
-  color: var(--text-primary);
-}
-
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 8px rgba(34, 197, 94, 0.85);
-}
-
 /* Top-Right Theme Switcher (Default | Black | White) */
 .theme-switcher {
   display: inline-flex;
@@ -569,8 +542,7 @@ h1 {
   -webkit-text-stroke: 0.6px currentColor;
 }
 
-.section-header h2,
-.contact-layout h2 {
+.section-header h2 {
   font-family: var(--font-display);
   font-weight: 400;
   letter-spacing: 0.03em;
@@ -884,13 +856,6 @@ main p,
   margin-top: 0.45rem;
 }
 
-/* Pricing */
-.price-value {
-  font-size: 2rem;
-  font-weight: 800;
-  margin: 0.5rem 0;
-}
-
 /* FAQ Accordion */
 .faq-list {
   display: grid;
@@ -926,20 +891,7 @@ main p,
   color: var(--text-secondary);
 }
 
-/* Contact Form */
-.contact-layout {
-  display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
-  gap: 2rem;
-  align-items: start;
-}
-
-.contact-form {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 1.75rem;
-}
+/* Form Controls */
 
 .field {
   display: flex;
@@ -1129,7 +1081,6 @@ main p,
     grid-template-columns: 1fr auto;
   }
 
-  .nav-status-pill,
   .theme-switcher-desktop,
   .nav-actions .nav-cta-pill {
     display: none;
@@ -1172,7 +1123,6 @@ main p,
 
   .hero-grid,
   .preview-panel,
-  .contact-layout,
   .mockup-stage {
     grid-template-columns: 1fr;
   }

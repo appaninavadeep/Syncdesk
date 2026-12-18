@@ -3,10 +3,7 @@ export const NAV_LINKS = [
   { label: "Benefits", href: "#benefits" },
   { label: "Features", href: "#features" },
   { label: "How It Works", href: "#how-it-works" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "Testimonials", href: "#testimonials" },
-  { label: "FAQs", href: "#faqs" },
-  { label: "Contact", href: "#contact" }
+  { label: "FAQs", href: "#faqs" }
 ];
 
 export const BENEFITS = [

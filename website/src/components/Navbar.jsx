@@ -94,11 +94,6 @@ export default function Navbar({ theme, onChangeTheme, onNavigate }) {
         </nav>
 
         <div className="nav-actions">
-          <a href="#security" className="nav-status-pill" title="Local-first connectivity ready" onClick={() => onNavigate?.("#security")}>
-            <span className="status-dot" aria-hidden="true" />
-            <span>Local-first ready</span>
-          </a>
-
           <div className="theme-switcher theme-switcher-desktop" role="group" aria-label="Theme selector">
             {THEMES.map((item) => (
               <button

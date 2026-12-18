@@ -40,7 +40,7 @@ export default function CursorEffects() {
       const footerZone = e.target?.closest?.(".agency-footer");
       const isNavTarget = Boolean(
         e.target?.closest?.(
-          "nav a, .nav-link, .brand, .nav-status-pill, .footer-col-list a, a[href^='#']"
+          "nav a, .nav-link, .brand, .footer-col-list a, a[href^='#']"
         )
       );
       const isActionTarget = Boolean(
@@ -66,7 +66,7 @@ export default function CursorEffects() {
         updateMood(hoverMood);
       }
 
-      const card = e.target?.closest?.(".card, .preview-panel, .contact-form");
+      const card = e.target?.closest?.(".card, .preview-panel");
       if (card) {
         const rect = card.getBoundingClientRect();
         card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
