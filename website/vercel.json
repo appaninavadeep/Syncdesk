@@ -4,7 +4,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/mobile",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]

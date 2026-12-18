@@ -430,14 +430,20 @@ export default function MobileAppView({ onExitMobile }) {
         return true;
       }
     } catch {
-      // Not a valid URL
+      // Check plain IPv4 QR fallback
+      if (/^\d{1,3}(\.\d{1,3}){3}$/.test(text)) {
+        stopCamera();
+        setScannerNote(`Scanned laptop IP: ${text}`);
+        connectToLaptop(text, wsPort, filePort);
+        return true;
+      }
     }
 
     setScannerNote("QR did not contain a SyncDesk pairing link or JSON.");
     return false;
   };
 
-  const decodeSourceWithJsQr = (source, srcW, srcH, maxDim = 1024, isPhoto = false) => {
+  const decodeSourceWithJsQr = (source, srcW, srcH, maxDim = 1280, isPhoto = false) => {
     if (!srcW || !srcH) return null;
     if (!scanCanvasRef.current) {
       scanCanvasRef.current = document.createElement("canvas");
@@ -446,7 +452,7 @@ export default function MobileAppView({ onExitMobile }) {
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return null;
 
-    // Try full image and a 65% center crop (plus high-contrast pass for laptop screen glare photos)
+    // Try full image, center 65% crop, left-half crop (when laptop screen shows QR + text side-by-side), and contrast pass
     const attempts = [
       { sx: 0, sy: 0, sw: srcW, sh: srcH, filter: "none" },
       {
@@ -458,13 +464,22 @@ export default function MobileAppView({ onExitMobile }) {
       }
     ];
     if (isPhoto) {
-      attempts.push({
-        sx: Math.round(srcW * 0.15),
-        sy: Math.round(srcH * 0.15),
-        sw: Math.round(srcW * 0.7),
-        sh: Math.round(srcH * 0.7),
-        filter: "grayscale(1) contrast(1.85)"
-      });
+      attempts.push(
+        {
+          sx: 0,
+          sy: Math.round(srcH * 0.1),
+          sw: Math.round(srcW * 0.65),
+          sh: Math.round(srcH * 0.8),
+          filter: "none"
+        },
+        {
+          sx: Math.round(srcW * 0.12),
+          sy: Math.round(srcH * 0.12),
+          sw: Math.round(srcW * 0.76),
+          sh: Math.round(srcH * 0.76),
+          filter: "grayscale(1) contrast(2)"
+        }
+      );
     }
 
     for (const crop of attempts) {
@@ -483,6 +498,56 @@ export default function MobileAppView({ onExitMobile }) {
     return null;
   };
 
+  useEffect(() => {
+    if (!scannerOpen || !streamRef.current) return undefined;
+    let cancelled = false;
+    let timerId = null;
+    let rafId = null;
+
+    const vid = videoRef.current;
+    if (vid) {
+      vid.srcObject = streamRef.current;
+      vid.play().catch(() => {});
+    }
+
+    const detector =
+      "BarcodeDetector" in window
+        ? new window.BarcodeDetector({ formats: ["qr_code"] })
+        : null;
+
+    const scanLoop = async () => {
+      if (cancelled || !streamRef.current || !videoRef.current) return;
+      const el = videoRef.current;
+      try {
+        if (el.readyState >= 2 && el.videoWidth > 0) {
+          if (detector) {
+            const codes = await detector.detect(el);
+            if (codes.length > 0 && codes[0].rawValue && handleQrPayload(codes[0].rawValue)) {
+              return;
+            }
+          }
+          const jsQrText = decodeSourceWithJsQr(el, el.videoWidth, el.videoHeight, 640, false);
+          if (jsQrText && handleQrPayload(jsQrText)) return;
+        }
+      } catch {
+        // Keep scanning frames
+      }
+      if (!cancelled && streamRef.current) {
+        timerId = window.setTimeout(() => {
+          rafId = window.requestAnimationFrame(scanLoop);
+        }, 160);
+      }
+    };
+
+    rafId = window.requestAnimationFrame(scanLoop);
+    return () => {
+      cancelled = true;
+      if (timerId) window.clearTimeout(timerId);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scannerOpen]);
+
   const startLiveScanner = async () => {
     setScannerNote("");
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -496,42 +561,10 @@ export default function MobileAppView({ onExitMobile }) {
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" }
+        video: { facingMode: { ideal: "environment" } }
       });
       streamRef.current = stream;
       setScannerOpen(true);
-
-      window.setTimeout(async () => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
-        }
-        const detector =
-          "BarcodeDetector" in window
-            ? new window.BarcodeDetector({ formats: ["qr_code"] })
-            : null;
-
-        const scanLoop = async () => {
-          if (!streamRef.current || !videoRef.current) return;
-          try {
-            const vid = videoRef.current;
-            if (vid.readyState >= 2 && vid.videoWidth > 0) {
-              const jsQrText = decodeSourceWithJsQr(vid, vid.videoWidth, vid.videoHeight, 640, false);
-              if (jsQrText && handleQrPayload(jsQrText)) return;
-              if (detector) {
-                const codes = await detector.detect(vid);
-                if (codes.length > 0 && codes[0].rawValue && handleQrPayload(codes[0].rawValue)) {
-                  return;
-                }
-              }
-            }
-          } catch {
-            // Keep scanning
-          }
-          if (streamRef.current) window.setTimeout(() => window.requestAnimationFrame(scanLoop), 180);
-        };
-        window.requestAnimationFrame(scanLoop);
-      }, 80);
     } catch {
       setScannerNote("Live camera permission blocked — opening native camera photo capture instead...");
       photoInputRef.current?.click();
@@ -548,11 +581,13 @@ export default function MobileAppView({ onExitMobile }) {
       let decoded = null;
       if (typeof createImageBitmap === "function") {
         const bitmap = await createImageBitmap(file);
-        decoded = decodeSourceWithJsQr(bitmap, bitmap.width, bitmap.height, 1024, true);
-        if (!decoded && "BarcodeDetector" in window) {
+        if ("BarcodeDetector" in window) {
           const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
-          const codes = await detector.detect(bitmap);
+          const codes = await detector.detect(bitmap).catch(() => []);
           decoded = codes[0]?.rawValue || null;
+        }
+        if (!decoded) {
+          decoded = decodeSourceWithJsQr(bitmap, bitmap.width, bitmap.height, 1280, true);
         }
         bitmap.close?.();
       } else {
@@ -564,7 +599,7 @@ export default function MobileAppView({ onExitMobile }) {
             el.onerror = reject;
             el.src = imgUrl;
           });
-          decoded = decodeSourceWithJsQr(img, img.naturalWidth, img.naturalHeight, 1024, true);
+          decoded = decodeSourceWithJsQr(img, img.naturalWidth, img.naturalHeight, 1280, true);
         } finally {
           URL.revokeObjectURL(imgUrl);
         }
@@ -842,6 +877,7 @@ export default function MobileAppView({ onExitMobile }) {
             <div style={{ display: "grid", gap: "0.5rem" }}>
               <video
                 ref={videoRef}
+                autoPlay
                 playsInline
                 muted
                 style={{ width: "100%", maxHeight: "260px", borderRadius: "12px", background: "#000" }}
