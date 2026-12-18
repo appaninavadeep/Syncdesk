@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 const { WebSocket } = require("ws");
@@ -285,4 +286,33 @@ test("Discovery generates Smart Connect URL QR and ScrcpyManager rejects startMi
   const res = await scrcpy.startMirroring({});
   assert.equal(res.started, false);
   assert.match(res.error, /No Android USB or Wireless ADB device connected/);
+});
+
+test("Engine rejects EADDRINUSE cleanly and recovers on fallback ports without uncaught exception", async () => {
+  const blocker = net.createServer();
+  await new Promise((resolve) => blocker.listen(0, "0.0.0.0", resolve));
+  const occupiedPort = blocker.address().port;
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "syncdesk-eaddrinuse-"));
+  const engine = new SyncDesktopEngine({
+    dataDir: tmpDir,
+    downloadDir: path.join(tmpDir, "downloads"),
+    remoteInput: { available: false },
+    enableMdns: false
+  });
+
+  try {
+    await assert.rejects(
+      () => engine.start({ wsPort: occupiedPort, filePort: 0 }),
+      (err) => err && err.code === "EADDRINUSE"
+    );
+
+    const fallback = await engine.start({ wsPort: 0, filePort: 0 });
+    assert.ok(fallback.wsPort > 0 && fallback.wsPort !== occupiedPort);
+    assert.ok(fallback.filePort > 0);
+  } finally {
+    await engine.stop();
+    await new Promise((resolve) => blocker.close(() => resolve()));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

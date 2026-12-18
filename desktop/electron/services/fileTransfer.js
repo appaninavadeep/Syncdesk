@@ -97,15 +97,37 @@ class FileTransferServer extends EventEmitter {
       fs.mkdirSync(this.downloadDir, { recursive: true });
     }
 
-    this.server = http.createServer((req, res) => {
+    const server = http.createServer((req, res) => {
       this.handleRequest(req, res);
     });
 
-    await new Promise((resolve) => {
-      this.server.listen(port, "0.0.0.0", () => {
-        this.port = this.server.address().port;
-        resolve();
+    try {
+      await new Promise((resolve, reject) => {
+        const onListening = () => {
+          server.off("error", onError);
+          this.port = server.address().port;
+          resolve();
+        };
+        const onError = (err) => {
+          server.off("listening", onListening);
+          reject(err);
+        };
+        server.once("error", onError);
+        server.listen(port, "0.0.0.0", onListening);
       });
+    } catch (err) {
+      try {
+        server.close();
+      } catch {
+        // Ignore close errors after failed bind
+      }
+      this.server = null;
+      throw err;
+    }
+
+    this.server = server;
+    this.server.on("error", () => {
+      // Prevent unhandled HTTP server error events
     });
 
     return this.port;

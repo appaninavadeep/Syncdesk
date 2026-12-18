@@ -6,6 +6,19 @@ let mainWindow = null;
 let engine = null;
 let selectedQrHost = null;
 
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1120,
@@ -36,6 +49,7 @@ function sendToUi(channel, payload) {
 }
 
 app.whenReady().then(async () => {
+  if (!hasSingleInstanceLock) return;
   engine = new SyncDesktopEngine({
     dataDir: path.join(app.getPath("userData"), "syncdesk-data")
   });

@@ -54,16 +54,21 @@ class SyncDesktopEngine extends EventEmitter {
   }
 
   async start({ wsPort = 0, filePort = 0 } = {}) {
-    const actualWsPort = await this.wsServer.start(wsPort);
-    const actualFilePort = await this.fileTransfer.start(filePort);
-    this.discovery = new DiscoveryService({
-      wsPort: actualWsPort,
-      filePort: actualFilePort
-    });
-    if (this.enableMdns) {
-      this.discovery.start();
+    try {
+      const actualWsPort = await this.wsServer.start(wsPort);
+      const actualFilePort = await this.fileTransfer.start(filePort);
+      this.discovery = new DiscoveryService({
+        wsPort: actualWsPort,
+        filePort: actualFilePort
+      });
+      if (this.enableMdns) {
+        this.discovery.start();
+      }
+      return { wsPort: actualWsPort, filePort: actualFilePort };
+    } catch (err) {
+      await this.stop().catch(() => {});
+      throw err;
     }
-    return { wsPort: actualWsPort, filePort: actualFilePort };
   }
 
   async stop() {

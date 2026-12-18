@@ -17,12 +17,34 @@ class SyncWebSocketServer extends EventEmitter {
   async start(port = 0) {
     if (this.wss) return this.port;
 
-    this.wss = new WebSocketServer({ port, host: "0.0.0.0" });
-    await new Promise((resolve) => {
-      this.wss.once("listening", () => {
-        this.port = this.wss.address().port;
-        resolve();
+    const wss = new WebSocketServer({ port, host: "0.0.0.0" });
+    try {
+      await new Promise((resolve, reject) => {
+        const onListening = () => {
+          wss.off("error", onError);
+          this.port = wss.address().port;
+          resolve();
+        };
+        const onError = (err) => {
+          wss.off("listening", onListening);
+          reject(err);
+        };
+        wss.once("listening", onListening);
+        wss.once("error", onError);
       });
+    } catch (err) {
+      try {
+        wss.close();
+      } catch {
+        // Ignore close errors after failed bind
+      }
+      this.wss = null;
+      throw err;
+    }
+
+    this.wss = wss;
+    this.wss.on("error", () => {
+      // Keep runtime socket server errors from crashing the main process
     });
 
     this.wss.on("connection", (ws, req) => {
