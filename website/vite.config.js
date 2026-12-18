@@ -18,6 +18,12 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/syncdesk-ws/, "") || "/",
         configure: (proxy) => {
           proxy.on("error", () => {});
+          proxy.on("proxyReqWs", (_proxyReq, _req, socket) => {
+            socket.on("error", () => {});
+          });
+          proxy.on("open", (proxySocket) => {
+            proxySocket.on("error", () => {});
+          });
         }
       },
       "/syncdesk-files": {

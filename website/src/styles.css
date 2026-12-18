@@ -1480,9 +1480,28 @@ main p,
 
 /* Mobile Companion Web App & Download Modal */
 .mobile-app-shell {
-  padding: 2rem 0 4rem;
+  padding: 1.25rem 0 4rem;
   display: grid;
-  gap: 1.25rem;
+  gap: 1rem;
+}
+
+@media (max-width: 520px) {
+  .mobile-app-shell .card {
+    padding: 0.9rem;
+  }
+
+  .kb60-main {
+    font-size: 0.55rem;
+  }
+
+  .kb60-sub {
+    font-size: 0.38rem;
+  }
+
+  .kb60-key {
+    height: 30px;
+    padding: 1px;
+  }
 }
 
 .mobile-app-header {
