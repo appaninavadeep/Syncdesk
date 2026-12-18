@@ -1,0 +1,56 @@
+name: Build Windows Executable Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build Mobile Web Companion bundle
+        working-directory: website
+        run: |
+          npm ci
+          npm run build
+
+      - name: Download scrcpy & ADB for Windows
+        shell: pwsh
+        run: |
+          $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/Genymobile/scrcpy/releases/latest" -Headers @{ "User-Agent" = "SyncDesk-Release-Builder" }
+          $asset = $rel.assets | Where-Object { $_.name -match "^scrcpy-win64-.*\.zip$" } | Select-Object -First 1
+          if (-not $asset) { throw "Could not locate scrcpy-win64 zip in latest release." }
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile "scrcpy-win64.zip"
+          Expand-Archive -Path "scrcpy-win64.zip" -DestinationPath "scrcpy-tmp" -Force
+          $inner = Get-ChildItem -Path "scrcpy-tmp" -Directory | Select-Object -First 1
+          New-Item -ItemType Directory -Path "desktop/tools/scrcpy" -Force | Out-Null
+          Copy-Item -Path "$($inner.FullName)\*" -Destination "desktop/tools/scrcpy" -Recurse -Force
+          Remove-Item -Path "scrcpy-win64.zip", "scrcpy-tmp" -Recurse -Force
+
+      - name: Build Windows portable executable
+        working-directory: desktop
+        run: |
+          npm ci
+          npm run test
+          npm run pack:win
+
+      - name: Publish GitHub Release with SyncDesk-1.0.0-Windows.exe
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name == 'main' && 'v1.0.0' || github.ref_name }}
+          name: SyncDesk ${{ github.ref_name == 'main' && 'v1.0.0' || github.ref_name }}
+          files: desktop/release/SyncDesk-*-Windows.exe
+          generate_release_notes: true

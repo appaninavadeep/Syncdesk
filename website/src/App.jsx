@@ -461,6 +461,7 @@ export default function App() {
                 <div className="cta-row" style={{ marginTop: "1rem" }}>
                   <a
                     href={downloadModal.download_url || "https://github.com/appaninavadeep/Syncdesk"}
+                    download={downloadModal.download_url?.endsWith(".exe") ? "" : undefined}
                     target="_blank"
                     rel="noreferrer"
                     className="btn btn-primary"

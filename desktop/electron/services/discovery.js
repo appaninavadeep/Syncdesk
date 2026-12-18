@@ -1,6 +1,22 @@
+const net = require("node:net");
 const os = require("node:os");
 const QRCode = require("qrcode");
 const { Bonjour } = require("bonjour-service");
+
+function isPortReachable(port, host = "127.0.0.1", timeoutMs = 150) {
+  return new Promise((resolve) => {
+    const sock = net.createConnection({ port, host });
+    const done = (ok) => {
+      sock.removeAllListeners();
+      sock.destroy();
+      resolve(ok);
+    };
+    sock.setTimeout(timeoutMs);
+    sock.once("connect", () => done(true));
+    sock.once("timeout", () => done(false));
+    sock.once("error", () => done(false));
+  });
+}
 
 const VIRTUAL_NAME_PATTERN = /(vmware|vmnet|virtualbox|vbox|vethernet|wsl|hyper-v|docker|tailscale|zerotier|mcafee|vpn|bluetooth|loopback)/i;
 
@@ -94,6 +110,8 @@ class DiscoveryService {
     const ip = matchedPreferred || candidates[0]?.address || "127.0.0.1";
     const webPreviewUrl = `http://${ip}:5173/mobile?host=${encodeURIComponent(ip)}&ws=${this.wsPort}&file=${this.filePort}&pin=${encodeURIComponent(pin)}&auto=1`;
     const directDesktopUrl = `http://${ip}:${this.filePort}/mobile?host=${encodeURIComponent(ip)}&ws=${this.wsPort}&file=${this.filePort}&pin=${encodeURIComponent(pin)}&auto=1`;
+    const viteLive = await isPortReachable(5173);
+    const activeQrUrl = viteLive ? webPreviewUrl : directDesktopUrl;
     const payload = {
       protocol: "syncdesk-v1",
       deviceName: this.deviceName,
@@ -102,16 +120,16 @@ class DiscoveryService {
       wsPort: this.wsPort,
       filePort: this.filePort,
       pin,
-      connectUrl: webPreviewUrl,
+      connectUrl: activeQrUrl,
       directDesktopUrl
     };
     // Encode standard http:// URL so Google Scanner / Phone Camera opens SyncDesk Mobile directly (never Play Store)
-    const dataUrl = await QRCode.toDataURL(webPreviewUrl, {
+    const dataUrl = await QRCode.toDataURL(activeQrUrl, {
       color: { dark: "#080808", light: "#FFFFFF" },
       margin: 4,
       width: 280
     });
-    return { payload, dataUrl, webPreviewUrl, directDesktopUrl, webQrDataUrl: null };
+    return { payload, dataUrl, webPreviewUrl, directDesktopUrl, activeQrUrl, webQrDataUrl: null };
   }
 }
 

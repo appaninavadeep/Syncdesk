@@ -181,9 +181,9 @@ export default function App() {
                 {state.qr.payload.pin}
               </p>
               <p style={{ wordBreak: "break-all", fontSize: "0.82rem" }}>
-                <code>{state.qr.webPreviewUrl}</code>
+                <code>{state.qr.activeQrUrl || state.qr.webPreviewUrl}</code>
               </p>
-              {state.qr.directDesktopUrl && (
+              {state.qr.directDesktopUrl && state.qr.activeQrUrl !== state.qr.directDesktopUrl && (
                 <p style={{ wordBreak: "break-all", fontSize: "0.78rem", color: "#a0a0a0" }}>
                   Fallback Desktop URL: <code>{state.qr.directDesktopUrl}</code>
                 </p>

@@ -8,10 +8,11 @@ function resolveBinary(name) {
   if (process.platform !== "win32") return name;
   const exe = `${name}.exe`;
   const candidates = [
+    process.resourcesPath ? path.join(process.resourcesPath, "tools", "scrcpy", exe) : "",
     path.join(__dirname, "..", "..", "tools", "scrcpy", exe),
     path.join("C:\\scrcpy", exe),
     path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"), "Android", "Sdk", "platform-tools", exe)
-  ];
+  ].filter(Boolean);
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) return candidate;
   }

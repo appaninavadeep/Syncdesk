@@ -1,12 +1,15 @@
 {
   "name": "syncdesk-desktop",
   "version": "1.0.0",
+  "description": "SyncDesk Windows Desktop two-way device connectivity client",
+  "author": "SyncDesk",
   "private": true,
   "main": "electron/main.js",
   "scripts": {
     "dev:ui": "vite",
     "build:ui": "vite build",
     "start": "npm run build:ui && node scripts/launch-electron.js",
+    "pack:win": "npm run build:ui && electron-builder --win portable --x64",
     "test": "node --test tests/desktop.test.js"
   },
   "dependencies": {
@@ -18,8 +21,51 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^34.0.0",
+    "electron-builder": "^26.18.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "vite": "^6.0.11"
+  },
+  "build": {
+    "appId": "com.syncdesk.desktop",
+    "productName": "SyncDesk",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json",
+      "!tools/**",
+      "!tests/**",
+      "!scripts/**"
+    ],
+    "asarUnpack": [
+      "**/node_modules/koffi/**"
+    ],
+    "extraResources": [
+      {
+        "from": "tools/scrcpy",
+        "to": "tools/scrcpy"
+      },
+      {
+        "from": "../website/dist",
+        "to": "mobile-web"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "SyncDesk-${version}-Windows.exe"
+    }
   }
 }

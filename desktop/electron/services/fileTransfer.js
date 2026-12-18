@@ -11,7 +11,12 @@ const MIME_TYPES = {
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
-  ".png": "image/png"
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".woff2": "font/woff2",
+  ".ico": "image/x-icon"
 };
 
 function sanitizeFileName(rawName) {
@@ -130,8 +135,12 @@ class FileTransferServer extends EventEmitter {
 
     // Serve built-in Mobile Web Companion fallback directly from Desktop port 4546 when Vite 5173 is not running
     if (req.method === "GET" && !url.pathname.startsWith("/files/")) {
-      const distRoot = path.resolve(__dirname, "..", "..", "..", "website", "dist");
-      if (fs.existsSync(distRoot)) {
+      const candidateRoots = [
+        process.resourcesPath ? path.join(process.resourcesPath, "mobile-web") : "",
+        path.resolve(__dirname, "..", "..", "..", "website", "dist")
+      ].filter(Boolean);
+      const distRoot = candidateRoots.find((dir) => fs.existsSync(dir));
+      if (distRoot) {
         const rel =
           url.pathname === "/" || url.pathname === "/mobile"
             ? "index.html"
