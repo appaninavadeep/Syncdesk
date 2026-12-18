@@ -162,6 +162,18 @@ export default function Hero3DStage({ theme = "default" }) {
       aria-label="Interactive 3D SyncDesk terrain and connected devices showcase"
     >
       <canvas ref={canvasRef} className="hero-3d-canvas" aria-hidden="true" />
+      <div className="hud-stage-chrome" aria-hidden="true" />
+      <span className="hud-corner tl" aria-hidden="true" />
+      <span className="hud-corner tr" aria-hidden="true" />
+      <span className="hud-corner bl" aria-hidden="true" />
+      <span className="hud-corner br" aria-hidden="true" />
+
+      <ul className="hud-index-rail" aria-hidden="true">
+        <li>01 // mDNS</li>
+        <li>02 // 2FA</li>
+        <li>03 // ADB</li>
+        <li>04 // FILES</li>
+      </ul>
 
       <div className="hero-3d-wordmark" aria-hidden="true">
         <span className="wordmark-left">SYNC</span>

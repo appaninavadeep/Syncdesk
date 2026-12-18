@@ -108,7 +108,10 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
   background-image:
     radial-gradient(circle at 12% 6%, rgba(var(--cursor-rgb), 0.14), transparent 34%),
-    radial-gradient(circle at 86% 18%, rgba(var(--cursor-rgb), 0.09), transparent 34%);
+    radial-gradient(circle at 86% 18%, rgba(var(--cursor-rgb), 0.09), transparent 34%),
+    linear-gradient(to right, rgba(var(--cursor-rgb), 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(var(--cursor-rgb), 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 56px 56px, 56px 56px;
 }
 
 .container {
@@ -424,9 +427,120 @@ body {
   font-size: 0.88rem;
 }
 
-/* Hero */
+/* Hero — Molten Ink Backdrop + Architectural Cyber HUD */
+.hero-hud-shell {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.molten-ink-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
 .hero {
-  padding-block: 4.5rem 4rem;
+  position: relative;
+  z-index: 1;
+  padding-block: 4.5rem 5rem;
+}
+
+.molten-curve-edge {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 44px;
+  fill: var(--bg-secondary);
+  opacity: 0.65;
+}
+
+.hud-frame-box {
+  position: relative;
+  display: inline-block;
+  padding: 0.08em 0.28em 0.12em;
+  border: 1px solid rgba(var(--cursor-rgb), 0.34);
+  background: linear-gradient(
+    135deg,
+    rgba(var(--cursor-rgb), 0.1),
+    rgba(var(--cursor-rgb), 0.02)
+  );
+  border-radius: 6px;
+}
+
+.hud-corner {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: var(--accent-primary);
+  border-style: solid;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.hud-corner.tl {
+  top: -2px;
+  left: -2px;
+  border-width: 2px 0 0 2px;
+}
+
+.hud-corner.tr {
+  top: -2px;
+  right: -2px;
+  border-width: 2px 2px 0 0;
+}
+
+.hud-corner.bl {
+  bottom: -2px;
+  left: -2px;
+  border-width: 0 0 2px 2px;
+}
+
+.hud-corner.br {
+  bottom: -2px;
+  right: -2px;
+  border-width: 0 2px 2px 0;
+}
+
+.hud-stage-chrome {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    125deg,
+    rgba(0, 229, 255, 0.08) 0%,
+    transparent 35%,
+    rgba(155, 108, 255, 0.08) 100%
+  );
+}
+
+.hud-index-rail {
+  position: absolute;
+  right: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  list-style: none;
+  margin: 0;
+  padding: 0.45rem 0.5rem;
+  display: grid;
+  gap: 0.55rem;
+  border-left: 1px solid rgba(var(--cursor-rgb), 0.3);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .hud-index-rail {
+    display: none;
+  }
 }
 
 .hero-grid {
@@ -890,6 +1004,7 @@ main p,
 .agency-footer {
   position: relative;
   overflow: hidden;
+  isolation: isolate;
   border-top: 1px solid var(--border-subtle);
   background:
     radial-gradient(
@@ -900,6 +1015,12 @@ main p,
     var(--bg-secondary);
   padding-top: 4rem;
   padding-bottom: 2rem;
+}
+
+.agency-footer > .container,
+.agency-footer > .footer-wordmark-wrap {
+  position: relative;
+  z-index: 2;
 }
 
 .footer-top-grid {
@@ -1890,5 +2011,18 @@ main p,
 
   .beam-pulse {
     animation: none;
+  }
+
+  .molten-ink-canvas {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .hud-frame-box,
+  .card,
+  .btn,
+  .hero-3d-stage {
+    border: 1px solid CanvasText;
   }
 }

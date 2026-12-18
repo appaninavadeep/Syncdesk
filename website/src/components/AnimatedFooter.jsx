@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { NAV_LINKS } from "../data/siteContent";
+import MoltenInkBackdrop from "./MoltenInkBackdrop";
 
 const WORDMARK_LETTERS = "SYNCDESK".split("");
 
@@ -20,6 +21,7 @@ export default function AnimatedFooter() {
       className="agency-footer"
       onPointerMove={handleFooterMove}
     >
+      <MoltenInkBackdrop variant="footer" />
       <div className="container footer-top-grid">
         <div className="footer-brand-col">
           <div className="brand-inline">

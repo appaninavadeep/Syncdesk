@@ -6,6 +6,7 @@ import ProductPreview from "./components/ProductPreview";
 import FaqAccordion from "./components/FaqAccordion";
 import ContactSection from "./components/ContactSection";
 import AnimatedFooter from "./components/AnimatedFooter";
+import MoltenInkBackdrop from "./components/MoltenInkBackdrop";
 import MobileAppView from "./components/MobileAppView";
 import { BENEFITS, FEATURES, STEPS } from "./data/siteContent";
 
@@ -156,36 +157,55 @@ export default function App() {
       <Navbar theme={theme} onChangeTheme={setTheme} />
 
       <main id="main-content" tabIndex={-1}>
-        {/* 1. Hero Section */}
-        <section id="home" className="hero container">
-          <div className="hero-grid">
-            <div>
-              <p className="eyebrow">ONE CONNECTION. TWO DEVICES. TOTAL CONTROL.</p>
-              <h1>
-                Connect, Control and <span className="gradient-text">Work Smarter.</span>
-              </h1>
-              <p className="hero-desc">
-                Your smartphone and laptop, working together like one connected system.
-                Connect nearby devices, mirror your mobile screen, control your laptop and
-                transfer files effortlessly.
-              </p>
-              <div className="cta-row">
-                <a href="#download" className="btn btn-primary">
-                  Download App
-                </a>
-                <a href="#features" className="btn btn-secondary">
-                  Explore Features
-                </a>
+        {/* 1. Hero Section — Architectural Cyber Grid + Molten Ink Backdrop */}
+        <section id="home" className="hero-hud-shell">
+          <MoltenInkBackdrop theme={theme} variant="hero" />
+          <div className="hero container">
+            <div className="hero-grid">
+              <div>
+                <p className="eyebrow">ONE CONNECTION. TWO DEVICES. TOTAL CONTROL.</p>
+                <h1>
+                  Connect, Control and{" "}
+                  <span className="hud-frame-box">
+                    <span className="hud-corner tl" aria-hidden="true" />
+                    <span className="hud-corner tr" aria-hidden="true" />
+                    <span className="hud-corner bl" aria-hidden="true" />
+                    <span className="hud-corner br" aria-hidden="true" />
+                    <span className="gradient-text">Work Smarter.</span>
+                  </span>
+                </h1>
+                <p className="hero-desc">
+                  Your smartphone and laptop, working together like one connected system.
+                  Connect nearby devices, mirror your mobile screen, control your laptop and
+                  transfer files effortlessly.
+                </p>
+                <div className="cta-row">
+                  <a href="#download" className="btn btn-primary">
+                    Download App
+                  </a>
+                  <a href="#features" className="btn btn-secondary">
+                    Explore Features
+                  </a>
+                </div>
+                <div className="hero-meta">
+                  <span>&#10003; Windows 10/11 &amp; Android 10+</span>
+                  <span>&#10003; Local Wi-Fi &amp; USB</span>
+                  <span>&#10003; Two-Way Permissions</span>
+                </div>
               </div>
-              <div className="hero-meta">
-                <span>&#10003; Windows 10/11 &amp; Android 10+</span>
-                <span>&#10003; Local Wi-Fi &amp; USB</span>
-                <span>&#10003; Two-Way Permissions</span>
-              </div>
-            </div>
 
-            <Hero3DStage theme={theme} />
+              <Hero3DStage theme={theme} />
+            </div>
           </div>
+
+          <svg
+            className="molten-curve-edge"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path d="M0,100 C28,18 72,18 100,100 L100,101 L0,101 Z" />
+          </svg>
         </section>
 
         {/* 2. About SyncDesk */}
