@@ -116,22 +116,60 @@ export default function App() {
         <section className="card">
           <div className="row" style={{ justifyContent: "space-between", marginBottom: "0.4rem" }}>
             <h2 style={{ margin: 0 }}>1. Nearby Discovery &amp; QR Pairing</h2>
-            <button
-              type="button"
-              className="btn"
-              onClick={async () => {
-                await window.syncdesk.refreshQr();
-                await refresh();
-                setStatusMessage("QR code & Wi-Fi IP refreshed.");
-              }}
-            >
-              Refresh QR
-            </button>
+            <div className="row">
+              <button
+                type="button"
+                className="btn"
+                onClick={async () => {
+                  const res = await window.syncdesk.setupUsbBridge();
+                  await refresh();
+                  setStatusMessage(
+                    res.ok
+                      ? "USB Bridge active! Open http://localhost:5173/mobile on your phone."
+                      : res.stderr || "Plug in USB with USB Debugging ON first."
+                  );
+                }}
+              >
+                USB Bridge
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={async () => {
+                  await window.syncdesk.refreshQr("");
+                  await refresh();
+                  setStatusMessage("QR code & Wi-Fi IP refreshed.");
+                }}
+              >
+                Refresh QR
+              </button>
+            </div>
           </div>
           <p className="muted">
             Broadcasting mDNS <code>_syncdesk._tcp</code> on WS :{state.ports.wsPort} &amp; Files :
             {state.ports.filePort}
           </p>
+          {state.qr.payload.candidates?.length > 0 && (
+            <div className="row" style={{ marginTop: "0.6rem" }}>
+              <select
+                aria-label="Select network adapter IP"
+                value={state.qr.payload.host}
+                onChange={async (e) => {
+                  await window.syncdesk.refreshQr(e.target.value);
+                  await refresh();
+                }}
+              >
+                {state.qr.payload.candidates
+                  .filter((c) => c.score > -200)
+                  .map((c) => (
+                    <option key={c.address} value={c.address}>
+                      {c.name}: {c.address}
+                    </option>
+                  ))}
+                <option value="localhost">USB Cable Bridge (localhost)</option>
+              </select>
+            </div>
+          )}
           <div className="qr-box">
             <img src={state.qr.dataUrl} alt="SyncDesk Smart Connect QR code" />
             <div>
@@ -139,7 +177,7 @@ export default function App() {
                 <strong>Smart Mobile Connect QR</strong>
               </p>
               <p>
-                <strong>Live Wi-Fi IP:</strong> {state.qr.payload.host} &bull; <strong>PIN:</strong>{" "}
+                <strong>Active IP:</strong> {state.qr.payload.host} &bull; <strong>PIN:</strong>{" "}
                 {state.qr.payload.pin}
               </p>
               <p style={{ wordBreak: "break-all", fontSize: "0.82rem" }}>
@@ -151,7 +189,9 @@ export default function App() {
                 </p>
               )}
               <p className="muted">
-                Scan with Google Scanner, Phone Camera, or SyncDesk Mobile to open and auto-connect over Wi-Fi.
+                Note: College/public Wi-Fi often blocks phone-to-laptop traffic (Client Isolation). If
+                the QR link times out, connect via <strong>Phone Hotspot</strong>,{" "}
+                <strong>Windows Mobile Hotspot</strong>, or click <strong>USB Bridge</strong> above.
               </p>
             </div>
           </div>

@@ -19,6 +19,10 @@ function listLocalIPv4() {
       if (/^wi-?fi$/i.test(name) || /wlan/i.test(name)) score += 120;
       else if (/wi-?fi/i.test(name)) score += 90;
       else if (/ethernet/i.test(name)) score += 60;
+      if (info.address.startsWith("192.168.137.")) {
+        // Active Windows Mobile Hotspot interface bypasses campus/public Wi-Fi client isolation
+        score += 150;
+      }
       if (VIRTUAL_NAME_PATTERN.test(name)) score -= 300;
       if (
         info.address.startsWith("192.168.") ||
@@ -80,9 +84,14 @@ class DiscoveryService {
     this.bonjour = null;
   }
 
-  async generateQrPayload(pin) {
+  async generateQrPayload(pin, preferredHost = null) {
     const candidates = listLocalIPv4();
-    const ip = candidates[0]?.address || "127.0.0.1";
+    const matchedPreferred =
+      preferredHost &&
+      (preferredHost === "localhost" || candidates.some((c) => c.address === preferredHost))
+        ? preferredHost
+        : null;
+    const ip = matchedPreferred || candidates[0]?.address || "127.0.0.1";
     const webPreviewUrl = `http://${ip}:5173/mobile?host=${encodeURIComponent(ip)}&ws=${this.wsPort}&file=${this.filePort}&pin=${encodeURIComponent(pin)}&auto=1`;
     const directDesktopUrl = `http://${ip}:${this.filePort}/mobile?host=${encodeURIComponent(ip)}&ws=${this.wsPort}&file=${this.filePort}&pin=${encodeURIComponent(pin)}&auto=1`;
     const payload = {

@@ -8,7 +8,7 @@ function subscribe(channel, callback) {
 
 contextBridge.exposeInMainWorld("syncdesk", {
   getState: () => ipcRenderer.invoke("syncdesk:get-state"),
-  refreshQr: () => ipcRenderer.invoke("syncdesk:refresh-qr"),
+  refreshQr: (preferredHost) => ipcRenderer.invoke("syncdesk:refresh-qr", preferredHost),
   respondPairing: (requestId, accepted) =>
     ipcRenderer.invoke("syncdesk:respond-pairing", { requestId, accepted }),
   disconnect: () => ipcRenderer.invoke("syncdesk:disconnect"),
@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld("syncdesk", {
   listAdbDevices: () => ipcRenderer.invoke("syncdesk:adb-devices"),
   discoverAdbMdns: () => ipcRenderer.invoke("syncdesk:adb-mdns"),
   enableAdbTcpIp: () => ipcRenderer.invoke("syncdesk:adb-tcpip"),
+  setupUsbBridge: () => ipcRenderer.invoke("syncdesk:adb-reverse"),
   pairAdbWireless: (hostPort, code) =>
     ipcRenderer.invoke("syncdesk:adb-pair", { hostPort, code }),
   connectAdbWireless: (hostPort) =>

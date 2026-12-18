@@ -4,6 +4,7 @@ const { SyncDesktopEngine } = require("./services/syncEngine");
 
 let mainWindow = null;
 let engine = null;
+let selectedQrHost = null;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -65,7 +66,10 @@ app.whenReady().then(async () => {
   engine.on("queue-updated", (q) => sendToUi("syncdesk:queue-updated", q));
 
   ipcMain.handle("syncdesk:get-state", async () => {
-    const qr = await engine.discovery.generateQrPayload(engine.pairingManager.activePin);
+    const qr = await engine.discovery.generateQrPayload(
+      engine.pairingManager.activePin,
+      selectedQrHost
+    );
     const tools = await engine.scrcpyManager.checkTools();
     const adbDevices = await engine.scrcpyManager.listDevices();
     return {
@@ -91,9 +95,12 @@ app.whenReady().then(async () => {
     };
   });
 
-  ipcMain.handle("syncdesk:refresh-qr", async () => {
+  ipcMain.handle("syncdesk:refresh-qr", async (_e, preferredHost) => {
+    if (preferredHost !== undefined) {
+      selectedQrHost = preferredHost || null;
+    }
     const newPin = engine.pairingManager.rotatePin();
-    return engine.discovery.generateQrPayload(newPin);
+    return engine.discovery.generateQrPayload(newPin, selectedQrHost);
   });
 
   ipcMain.handle("syncdesk:respond-pairing", (_e, { requestId, accepted }) => {
@@ -128,6 +135,11 @@ app.whenReady().then(async () => {
   ipcMain.handle("syncdesk:adb-devices", () => engine.scrcpyManager.listDevices());
   ipcMain.handle("syncdesk:adb-mdns", () => engine.scrcpyManager.discoverMdnsServices());
   ipcMain.handle("syncdesk:adb-tcpip", () => engine.scrcpyManager.enableTcpIp(5555));
+  ipcMain.handle("syncdesk:adb-reverse", async () => {
+    const res = await engine.scrcpyManager.setupReverseBridge();
+    if (res.ok) selectedQrHost = "localhost";
+    return res;
+  });
   ipcMain.handle("syncdesk:adb-pair", (_e, { hostPort, code }) =>
     engine.scrcpyManager.pairWireless(hostPort, code)
   );

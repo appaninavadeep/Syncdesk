@@ -103,6 +103,15 @@ class ScrcpyManager extends EventEmitter {
     return execFileAsync(this.adbBin || resolveBinary("adb"), ["tcpip", String(port)], 8000);
   }
 
+  async setupReverseBridge() {
+    const adb = this.adbBin || resolveBinary("adb");
+    const r5173 = await execFileAsync(adb, ["reverse", "tcp:5173", "tcp:5173"], 6000);
+    if (!r5173.ok) return r5173;
+    await execFileAsync(adb, ["reverse", "tcp:4545", "tcp:4545"], 6000);
+    await execFileAsync(adb, ["reverse", "tcp:4546", "tcp:4546"], 6000);
+    return { ok: true, stdout: "USB reverse bridge active on localhost:5173", stderr: "" };
+  }
+
   buildArgs(options = {}) {
     const args = ["--window-title=SyncDesk Mobile Mirror"];
     if (options.serial) {
